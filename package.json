@@ -1,0 +1,126 @@
+{
+  "name": "@magicians/command-line",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Magicians-Trunk/command-line.git"
+  },
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.13.1",
+  "description": "What a citty command line needs to meet the Command Lines standard: help, exit codes, errors, nearest names and questions.",
+  "exports": {
+    "./commands": {
+      "types": "./dist/commands.d.ts",
+      "default": "./dist/commands.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "default": "./dist/errors.js"
+    },
+    "./exit-codes": {
+      "types": "./dist/exit-codes.d.ts",
+      "default": "./dist/exit-codes.js"
+    },
+    "./help": {
+      "types": "./dist/help.d.ts",
+      "default": "./dist/help.js"
+    },
+    "./host-guard": {
+      "types": "./dist/host-guard.d.ts",
+      "default": "./dist/host-guard.js"
+    },
+    "./input": {
+      "types": "./dist/input.d.ts",
+      "default": "./dist/input.js"
+    },
+    "./json": {
+      "types": "./dist/json.d.ts",
+      "default": "./dist/json.js"
+    },
+    "./questions": {
+      "types": "./dist/questions.d.ts",
+      "default": "./dist/questions.js"
+    },
+    "./run": {
+      "types": "./dist/run.d.ts",
+      "default": "./dist/run.js"
+    },
+    "./tool": {
+      "types": "./dist/tool.d.ts",
+      "default": "./dist/tool.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "exports": {
+      "./commands": {
+        "types": "./dist/commands.d.ts",
+        "default": "./dist/commands.js"
+      },
+      "./errors": {
+        "types": "./dist/errors.d.ts",
+        "default": "./dist/errors.js"
+      },
+      "./exit-codes": {
+        "types": "./dist/exit-codes.d.ts",
+        "default": "./dist/exit-codes.js"
+      },
+      "./help": {
+        "types": "./dist/help.d.ts",
+        "default": "./dist/help.js"
+      },
+      "./host-guard": {
+        "types": "./dist/host-guard.d.ts",
+        "default": "./dist/host-guard.js"
+      },
+      "./input": {
+        "types": "./dist/input.d.ts",
+        "default": "./dist/input.js"
+      },
+      "./json": {
+        "types": "./dist/json.d.ts",
+        "default": "./dist/json.js"
+      },
+      "./questions": {
+        "types": "./dist/questions.d.ts",
+        "default": "./dist/questions.js"
+      },
+      "./run": {
+        "types": "./dist/run.d.ts",
+        "default": "./dist/run.js"
+      },
+      "./tool": {
+        "types": "./dist/tool.d.ts",
+        "default": "./dist/tool.js"
+      }
+    }
+  },
+  "scripts": {
+    "docs:reference": "typedoc",
+    "format": "vp fmt",
+    "prepack": "vp run build",
+    "slop:check": "aislop ci",
+    "knip": "knip --tsConfig tsconfig.build.json"
+  },
+  "dependencies": {
+    "citty": "^0.2.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@magicians/config": "0.1.0",
+    "@types/node": "24.19.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "aislop": "0.24.0",
+    "knip": "6.53.0",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "6.0.3",
+    "vite-plus": "1.10.0",
+    "vitest": "5.1.2"
+  }
+}

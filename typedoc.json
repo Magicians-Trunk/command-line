@@ -1,0 +1,39 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@magicians/command-line reference",
+  // Each export of the package.
+  "entryPoints": [
+    "src/commands.ts",
+    "src/errors.ts",
+    "src/exit-codes.ts",
+    "src/help.ts",
+    "src/host-guard.ts",
+    "src/input.ts",
+    "src/json.ts",
+    "src/questions.ts",
+    "src/run.ts",
+    "src/tool.ts"
+  ],
+  "exclude": ["**/*.test.ts"],
+  "tsconfig": "tsconfig.build.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "out": "docs/reference/api",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "validation": { "notExported": true, "invalidLink": true, "notDocumented": true },
+  // Each kind but Property. TypeDoc lists each key of an object, such as `EXIT` or the options of
+  // `yes`, as a property, so a key needs no TSDoc of its own.
+  "requiredToBeDocumented": [
+    "Enum",
+    "EnumMember",
+    "Variable",
+    "Function",
+    "Class",
+    "Interface",
+    "Method",
+    "Accessor",
+    "TypeAlias"
+  ],
+  "treatValidationWarningsAsErrors": true
+}

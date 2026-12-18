@@ -1,0 +1,160 @@
+# @magicians/command-line
+citty
+github.com/unjs/citty
+
+Runs the command line of a tool whose commands are citty commands. It gives the tool its help, errors, exit codes and questions, by the [Command Line Interface Guidelines](https://clig.dev). It also holds the host guard, which keeps a run away from the host's trust. Use it in a package that has a command line. [scriv-tools](https://github.com/Magicians-Trunk/scriv-tools) uses it.
+
+## Install @magicians/command-line
+The package is not on npm. Install it from its public Git repository, [Magicians-Trunk/command-line](https://github.com/Magicians-Trunk/command-line), with citty beside it:
+```
+pnpm add github:Magicians-Trunk/command-line citty
+```
+pnpm builds a package from a Git repository only when `allowBuilds` in `pnpm-workspace.yaml` names the package at its commit. pnpm stops, and prints the entry to add. Add the entry. Then run the command again.
+
+## Concepts
+This page uses these terms:
+
+* Tool - a program that has a command line, such as scriv-tools.
+* Command - one thing that a tool does, such as `scriv-tools item find`. A citty definition describes it.
+* Command group - a command that only holds other commands, such as `scriv-tools git`.
+* Help group - commands that the help of a tool lists together, under one title.
+* Hidden command - a command whose citty meta has `hidden: true`. The help lists it only with `--all`.
+* Argument - a value that a command takes by its place, such as the name of a note.
+* Option - a word that starts with `-`, such as `--json`. Some options take a value.
+* Exit code - the number from 0 to 7 that a command gives when it stops.
+* Bug - a fault in the code of a tool.
+* Host guard - the switch that keeps a run away from the host's trust: its keychain, its trust store, the administrator, LaunchAgents, Homebrew and Time Machine.
+* Guarded run - a process in which a call turned the host guard on. It stays on until the process ends.
+* Stand-in - the answer that a guarded run gives in place of a host command. It changes nothing.
+* Wrapper - a command that runs the command in its arguments, such as `env` or `nohup`.
+
+## Make a command line
+
+1. Add `@magicians/command-line` and `citty` to the dependencies of your package.
+2. Write each command with `defineCommand`, from `@magicians/command-line/commands`. Its `run` gives back an exit code from `EXIT`, or nothing when the command did all that it was told to do. The lint of `@magicians/config` refuses citty's own `defineCommand`.
+3. Describe the tool in a `Tool` (see: Parts of a tool).
+4. Give the `Tool` and `process.argv.slice(2)` to `runCommandLine`.
+5. Set `process.exitCode` to the exit code that `runCommandLine` gives back.
+
+Each export of the package is a path of its own, such as `@magicians/command-line/run`. The [reference](https://magicianstrunk.org/command-line/reference/api) gives each export, from its TSDoc.
+The file `notes.ts` is a whole tool with one command:
+```
+import { defineCommand } from '@magicians/command-line/commands';
+import { EXIT } from '@magicians/command-line/exit-codes';
+import { runCommandLine } from '@magicians/command-line/run';
+import type { Tool } from '@magicians/command-line/tool';
+
+class NoNoteError extends Error {}
+
+const read = defineCommand({
+  meta: { description: 'Print a note.' },
+  args: {
+    note: { type: 'positional', description: 'The name of the note.' },
+  },
+  run({ args }) {
+    if (args.note !== 'Plans') {
+      throw new NoNoteError(`There is no note ${args.note}.`);
+    }
+    process.stdout.write('Write the docs.\n');
+  },
+});
+
+const notes: Tool = {
+  name: 'notes',
+  description: 'Read notes.',
+  groups: [{ title: 'Read', commands: { read } }],
+  examples: {
+    'notes read': [['Print the note Plans.', 'notes read Plans']],
+  },
+  errors: [{ type: NoNoteError, exit: EXIT.notFound, about: ['note'] }],
+  bugs: 'https://example.com/issues',
+  tellVersion: () => void process.stdout.write('1.0.0\n'),
+};
+
+process.exitCode = await runCommandLine(notes, process.argv.slice(2));
+```
+The command `node notes.ts read Plans` prints the note. The command `node notes.ts read Trips` stops with exit code 3, because the tool has no such note. The command `node notes.ts raed Plans` stops with exit code 2, and the error names the nearest command, `read`.
+
+## Parts of a tool
+A `Tool` holds what the help and the errors say about the tool:
+
+* Name - the word that starts its command line. The help and the errors use it.
+* Description - what the tool does, in one sentence.
+* Command - the tool's own command. A tool with no help groups is this one command, with its arguments, options and `run`. Its help is the help of that command, and gives each exit code in full. The `setup` and `cleanup` of the tool's command run around each command of the tool.
+* Help groups - the commands, under their titles. The help lists the help groups in the order of the `Tool`, where the most used come first. A help group with `wholeNames` lists each command of its command groups by its whole name, such as `node add`. A hidden command group stays one line, unless `--all` lists each command in it.
+* Examples - a list for each command, under its whole command line, such as `notes read`. An example says what it does, then gives the command line with no prompt. The examples under the name of the tool go in the help of the tool.
+* Errors - the errors of the tool itself. Each one has a class and an exit code. It can also have the arguments and options that it is about. The first class in the list that fits an error sets its exit code.
+* Bug address - where a person reports a bug in the tool. A tool can have none.
+* Version - a function that prints the version. It gives back an exit code, or nothing when it printed the version. A tool with this function prints its version when the command line is only `--version`.
+
+## How a command line behaves
+
+* Help - `--help` and `-h` print help on stdout. The help of a tool gives its examples, its commands in help groups, and its exit codes. The help of a command gives what it does, its usage, examples, arguments, options and exit codes. The help of a command group lists its commands. A hidden command is in the help only with `--all`. Without it, the help names each hidden command in a line of its own, and says that `--all` lists it. A tool takes `--all` only when it hides a command.
+* Errors - an error goes to stderr. It says what is wrong, and shows the arguments and options that it is about. Then it names the help to read.
+* Wrong command lines - an option that a command does not have, or a command that the tool does not have, stops the command line. The error names the nearest option or command, when one is near. When no option is near, and the word is not the name of an option, such as `-zebra`, the error says to write it as a value after an equals sign, such as `--option=-zebra`. An option of a command goes after the name of the command. An option takes its name in camel case and in kebab case, such as `--dueDate` and `--due-date`. An option with a list of values refuses a value that is not on the list, and names the values and the nearest one. A wrong option stops the command line before any setup runs.
+* Absent arguments and options - the error names each one that the command needs and does not get. The error for a tool or a command group with no command shows its help.
+* JSON - with `--json`, an error is one line of JSON on stderr, and shows no help. A command that prints JSON has a `json` option in its `args`, and prints its result with `printJson`, from `@magicians/command-line/json`. A command with no such option refuses `--json`.
+* Exit codes - each tool has the same eight, from 0 to 7. Each one has one meaning. The help of the tool says what each one means, and `EXIT` names them in code. `runCommandLine` gives back the exit code of the run, and sets no exit code of the process. Only the tool's bin sets it. With `--json`, the `error` field of an error names its exit code. When the system cannot read or write a file or a folder, the exit code can be 3, 4 or 7. An error with no other exit code has 1.
+* Bugs - a `TypeError`, `RangeError`, `ReferenceError` or `SyntaxError` is a bug, and so is a thrown value that is not an error. The tool shows its stack trace, and stops with exit code 1. When the tool has a bug address, it says to report the bug there. With `--json`, the stack trace is the `message`, and the `hint` says where to report the bug.
+* After `--` - nothing is an option.
+
+## Refuse a value
+A command throws an error for a value that it cannot use:
+
+1. Throw a `UsageError`, from `@magicians/command-line/errors`.
+2. Give it a message, and the keys in `args` of the arguments and options that it is about.
+
+Its exit code is 2, unless you give a different one.
+
+## Ask a question
+
+1. Add `...noInput` and `...yes`, from `@magicians/command-line/questions`, to the `args` of the command. They are the `--no-input` and `--yes` options.
+2. Before the command changes anything, give the question and the context of the command to `goAhead`.
+
+On a yes, `goAhead` returns, and the command goes on. On a no, it throws a `NoYesError`, and the command changes nothing. The command stops with exit code 1. The error says that nothing changed, and how to go ahead.
+`--yes` agrees, and nothing asks. `--yes` answers no question that takes a value. Without `--yes`, `goAhead` asks only when stdin and stderr are both a terminal. With `--no-input`, or with no terminal, the answer is no. A command that asks no yes or no question does not take `--yes`.
+`goAhead` asks with `askedYes`. It writes the question to stderr, and reads the answer from stdin. The answers `y` and `yes` agree, in small or capital letters. Each other answer is no, and so is Ctrl+D.
+`--no-input` never gives a value to an option named `input`.
+
+## Guard the host
+A tool that runs host commands asks the host guard before each one, from `@magicians/command-line/host-guard`:
+
+1. To turn the guard on, call `guardHost` with a function that hears each action left alone.
+2. Before the tool runs a host command, give its name and arguments to `standIn`. When `standIn` gives back an answer, use it in place of the command's output, and run nothing.
+3. Before the tool changes the host in another way, give what it does to `refuseOnHost`.
+
+`hostGuarded` says whether the run is guarded. Outside a guarded run, `standIn` gives back nothing, and `refuseOnHost` refuses nothing. In a guarded run, the guard behaves as follows:
+
+* Stand-ins - `brew --version` answers `Homebrew (stand-in)`. On a Mac, a trust or removal of a certificate with `security`, and a folder kept out of Time Machine, count as done and change nothing. The function given to `guardHost` hears each certificate and Time Machine action.
+* Refusals - each other command on the guard's list throws a `HostRefused`, so the run stops there. The list holds the commands for the keychain, the trust store, the administrator, LaunchAgents, Homebrew and Time Machine. Its message says that the command would change this host. `refuseOnHost` throws the same error.
+* Names - the guard reads the name of a command in any case, from its whole path, with or without `.exe`, such as `PowerShell.exe`.
+* Wrappers - the guard looks through a wrapper to the command that it runs, such as `security` in `env security`. It answers the command as it answers that command on its own.
+* PowerShell - a PowerShell command line passes only when its script runs nothing but five read-only commands for ports and processes. The guard refuses each other script, and each script that it cannot read as a plain list of commands.
+* Other commands - a command that is not on the list has no stand-in, so the tool runs it.
+
+## Develop @magicians/command-line
+Run each check in the package folder. To lint the code, run this command:
+```
+vp run lint
+```
+To check the types, run this command:
+```
+vp run typecheck
+```
+To run the tests, run this command. The tests run made-up tools on the package, and need 100% coverage.
+```
+vp run test
+```
+To build the package, run this command:
+```
+vp run build
+```
+The build writes the JavaScript and the types of each export into `dist`. A copy of the package that pnpm installs from Git builds `dist` when it installs.
+To find unused files, exports and dependencies, run this command:
+```
+vp run knip
+```
+To make the reference in the package, run `vp run docs:reference`. It writes the reference from the TSDoc of each export into `docs/reference/api`.
+
+## License
+Apache-2.0. See [LICENSE](https://github.com/Magicians-Trunk/command-line/blob/main/LICENSE).
