@@ -38,13 +38,6 @@ overrides:
 importers:
 
   .:
-    dependencies:
-      citty:
-        specifier: ^0.2.2
-        version: 0.2.2
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       '@magicians/config':
         specifier: 0.1.0
@@ -58,6 +51,9 @@ importers:
       aislop:
         specifier: 0.24.0
         version: 0.24.0(vite-plus@1.10.0(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.64.1)(terser@5.51.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))(yaml@2.9.1))
+      citty:
+        specifier: 0.2.2
+        version: 0.2.2
       knip:
         specifier: 6.53.0
         version: 6.53.0(@clack/prompts@1.9.0)
@@ -76,6 +72,9 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.1)(@vitest/browser-playwright@5.1.2)(@vitest/browser-preview@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
 packages:
 
