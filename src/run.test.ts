@@ -3,6 +3,7 @@ import { runCommand } from 'citty';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   addNote,
+  inheritedNames,
   LockedError,
   NoNoteError,
   notes,
@@ -145,6 +146,59 @@ describe('a wrong command line', () => {
     expect((await ran(['tag', 'nothing'])).stderr).toBe(
       'notes tag has no command nothing.\nRun notes tag --help to see its commands.\n',
     );
+  });
+
+  it('has no command named after a name that every object inherits, also with --help', async () => {
+    for (const name of inheritedNames) {
+      for (const rawArgs of [[name], [name, '--help']]) {
+        expect(await ran(rawArgs)).toEqual({
+          stdout: '',
+          stderr: `notes has no command ${name}.\nRun notes --help to see its commands.\n`,
+          exit: EXIT.usage,
+        });
+      }
+      expect(await ran(['tag', name])).toEqual({
+        stdout: '',
+        stderr: `notes tag has no command ${name}.\nRun notes tag --help to see its commands.\n`,
+        exit: EXIT.usage,
+      });
+    }
+  });
+
+  it('runs a command of its own named after a name that every object inherits, and names it as the nearest', async () => {
+    const own: Tool = {
+      name: 'own',
+      description: 'Own.',
+      groups: [
+        {
+          title: 'Own',
+          commands: {
+            toString: defineCommand({ run: () => void process.stdout.write('Ran.\n') }),
+            construct: defineCommand({ run() {} }),
+          },
+        },
+      ],
+      examples: {},
+      errors: [],
+    };
+    expect(await ran(['toString'], own)).toEqual({ stdout: 'Ran.\n', stderr: '', exit: EXIT.done });
+    expect(await ran(['constructor'], own)).toEqual({
+      stdout: '',
+      stderr:
+        'own has no command constructor. The nearest command is construct.\nRun own --help to see its commands.\n',
+      exit: EXIT.usage,
+    });
+  });
+
+  it('has no option named after a name that every object inherits', async () => {
+    for (const name of inheritedNames) {
+      const after = await ran(['read', 'Plans', `--${name}`]);
+      expect(after.exit).toBe(EXIT.usage);
+      expect(after.stderr.startsWith(`notes read has no option --${name}.`)).toBe(true);
+      const before = await ran([`--${name}`, 'read', 'Plans']);
+      expect(before.exit).toBe(EXIT.usage);
+      expect(before.stderr.startsWith(`notes has no option --${name}.`)).toBe(true);
+    }
   });
 
   it('needs a command of the tool, with nothing else on the command line', async () => {

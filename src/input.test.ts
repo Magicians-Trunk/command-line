@@ -1,10 +1,14 @@
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { pinNote, pins } from '../test/notes-tool.ts';
+import { z } from 'zod';
+import { inheritedNames, pinNote, pins } from '../test/notes-tool.ts';
+import { defineCommand } from './commands.ts';
 import { EXIT } from './exit-codes.ts';
 import { toolHelp } from './help.ts';
 import { listed } from './input.ts';
+import type { InputCommand } from './input.ts';
 import { runCommandLine } from './run.ts';
+import type { Tool } from './tool.ts';
 
 afterEach(() => {
   pins.length = 0;
@@ -97,6 +101,38 @@ describe('a command with the schema of its input', () => {
     const place = await ran('--title', 'Plans', '--count', '1', '--place', '"top"');
     expect(place.stderr.split('\n')[0]).toBe('--place takes an object, not top.');
     expect(pins).toEqual([]);
+  });
+});
+
+describe('a command whose options are named after names that every object inherits', () => {
+  // A computed key keeps __proto__ an own key, as the other names are.
+  const markArgs = {
+    title: { type: 'string', description: 'The title.' },
+    toString: { type: 'boolean', description: 'The toString option.' },
+    constructor: { type: 'boolean', description: 'The constructor option.' },
+    ['__proto__']: { type: 'boolean', description: 'The __proto__ option.' },
+    hasOwnProperty: { type: 'boolean', description: 'The hasOwnProperty option.' },
+  } as const;
+  const mark: InputCommand<typeof markArgs> = {
+    ...defineCommand({ args: markArgs, run() {} }),
+    input: z.object({ title: z.string() }),
+  };
+  const tool: Tool = {
+    name: 'mark',
+    description: 'Mark a note.',
+    groups: [],
+    command: mark,
+    examples: {},
+    errors: [],
+  };
+
+  it('requires none of them, when its schema leaves them out', async () => {
+    const help = stripVTControlCharacters(await toolHelp(tool, process.stdout));
+    expect(help).toContain('Usage: mark --title <title> [options]\n');
+    for (const name of inheritedNames) {
+      expect(help).toContain(`\n  --${name}\n      The ${name} option.\n`);
+    }
+    expect(await runCommandLine(tool, ['--title', 'Plans'])).toBe(EXIT.done);
   });
 });
 

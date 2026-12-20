@@ -70,7 +70,7 @@ async function commandAt(
       return { def, name: above, names, rest, leading, setUp };
     }
     const key = rest[at]!;
-    const sub = subCommands[key];
+    const sub = Object.hasOwn(subCommands, key) ? subCommands[key] : undefined;
     if (!sub) {
       const unknown = { above, name: key, has: Object.keys(subCommands) };
       return { def, name: above, names, rest, leading, setUp, unknown };

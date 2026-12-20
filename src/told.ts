@@ -101,7 +101,7 @@ export function toldOf(
   }
   const { exit, about = [] } = known(error, own) ?? { exit: exitOf(error) };
   const forms = about.flatMap((key): Told['forms'] => {
-    const arg = args[key];
+    const arg = Object.hasOwn(args, key) ? args[key] : undefined;
     if (!arg) {
       return [];
     }

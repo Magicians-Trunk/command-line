@@ -206,7 +206,7 @@ const exitLine = ({ name }: Tool) =>
 
 /** The examples of a command, each what it does, then the command line, under their heading. */
 function exampleLines({ examples }: Tool, name: string, stream: HelpStream): string[] {
-  const lines = (examples[name] ?? []).flatMap(([about, line]) => [
+  const lines = (Object.hasOwn(examples, name) ? examples[name]! : []).flatMap(([about, line]) => [
     `  ${about}`,
     `    ${line}`,
     '',

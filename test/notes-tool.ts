@@ -17,6 +17,9 @@ export class LockedError extends Error {}
 /** What the next `notes read` does. */
 export const reading = { notes: (note: string) => `Note ${note}` };
 
+/** Names that every JavaScript object inherits, so a lookup by name finds them unless it reads only its own. */
+export const inheritedNames = ['toString', 'constructor', '__proto__', 'hasOwnProperty'] as const;
+
 const note = { type: 'positional', description: 'The name of the note.', required: true } as const;
 
 /** The made-up tool's own errors. */

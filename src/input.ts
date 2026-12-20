@@ -21,7 +21,7 @@ export const inputOf = (command: CommandDef): z.ZodObject | undefined =>
 
 /** Whether `schema` requires the value of `key`: a value it leaves out fails the schema. */
 export function requires(schema: z.ZodObject, key: string): boolean {
-  const value = schema.shape[key];
+  const value = Object.hasOwn(schema.shape, key) ? schema.shape[key] : undefined;
   return value !== undefined && !value.safeParse(undefined).success;
 }
 

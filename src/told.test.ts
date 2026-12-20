@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { LockedError, noteErrors, NoNoteError, notes } from '../test/notes-tool.ts';
+import { inheritedNames, LockedError, noteErrors, NoNoteError, notes } from '../test/notes-tool.ts';
 import { UsageError } from './errors.ts';
 import { EXIT } from './exit-codes.ts';
 import type { ExitCode } from './exit-codes.ts';
@@ -61,6 +61,10 @@ describe('what to tell of an error', () => {
       message: 'Wrong.',
       forms: [['--quiet', '', '--quiet']],
     });
+  });
+
+  it('has no form for a key that the command has only by inheritance', () => {
+    expect(toldOf(new UsageError('Wrong.', [...inheritedNames]), args)?.forms).toEqual([]);
   });
 
   it('shows an option with no description in the usage as the help does, with the value it takes', () => {
