@@ -237,6 +237,18 @@ describe('a wrong command line', () => {
     },
   );
 
+  it.each([[[]], [['--help']], [['Plans']], [['--__proto__', 'Plans']], [['-n', 'Plans']]])(
+    'tells an option named __proto__ as a bug in the tool, for %j',
+    async (rawArgs) => {
+      const { stdout, stderr, exit } = await ran(rawArgs, needing('__proto__', 'args'));
+      expect({ stdout, exit }).toEqual({ stdout: '', exit: EXIT.failed });
+      expect(stderr).toMatch(
+        /^TypeError: An option cannot be named __proto__, since the parser drops its value\. Give it another name\.\n/,
+      );
+      expect(stderr).toMatch(/\n\nThis is a bug in need\.\n$/);
+    },
+  );
+
   it('needs a command of the tool, with nothing else on the command line', async () => {
     expect((await ran([])).stderr).toMatch(/^notes needs a command\.\n\nnotes: Read and change/);
   });

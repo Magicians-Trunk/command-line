@@ -4,8 +4,8 @@
  * loads a command's whole help only when the reader needs it.
  */
 import { styleText } from 'node:util';
-import type { ArgDef, ArgsDef, CommandDef, SubCommandsDef } from 'citty';
-import { formOf, requiredOf } from './command-args.ts';
+import type { ArgDef, CommandDef, SubCommandsDef } from 'citty';
+import { argsOf, formOf, requiredOf } from './command-args.ts';
 import { resolve, written } from './commands.ts';
 import { EXIT_MEANINGS } from './exit-codes.ts';
 import type { ExitCode } from './exit-codes.ts';
@@ -290,7 +290,7 @@ export async function helpText(
   all = false,
 ): Promise<string> {
   const { name = tool.name, description = '' } = await resolve(command.meta ?? {});
-  const args = Object.entries(await resolve<ArgsDef>(command.args ?? {}));
+  const args = Object.entries(await argsOf(command));
   const subCommands = await resolve(command.subCommands);
   const requires = requiredOf(command);
   const lines = [

@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { inheritedNames, pinNote, pins } from '../test/notes-tool.ts';
+import { inheritedOptionNames, pinNote, pins } from '../test/notes-tool.ts';
 import { defineCommand } from './commands.ts';
 import { EXIT } from './exit-codes.ts';
 import { toolHelp } from './help.ts';
@@ -105,12 +105,10 @@ describe('a command with the schema of its input', () => {
 });
 
 describe('a command whose options are named after names that every object inherits', () => {
-  // A computed key keeps __proto__ an own key, as the other names are.
   const markArgs = {
     title: { type: 'string', description: 'The title.' },
     toString: { type: 'boolean', description: 'The toString option.' },
     constructor: { type: 'boolean', description: 'The constructor option.' },
-    ['__proto__']: { type: 'boolean', description: 'The __proto__ option.' },
     hasOwnProperty: { type: 'boolean', description: 'The hasOwnProperty option.' },
   } as const;
   const mark: InputCommand<typeof markArgs> = {
@@ -129,7 +127,7 @@ describe('a command whose options are named after names that every object inheri
   it('requires none of them, when its schema leaves them out', async () => {
     const help = stripVTControlCharacters(await toolHelp(tool, process.stdout));
     expect(help).toContain('Usage: mark --title <title> [options]\n');
-    for (const name of inheritedNames) {
+    for (const name of inheritedOptionNames) {
       expect(help).toContain(`\n  --${name}\n      The ${name} option.\n`);
     }
     expect(await runCommandLine(tool, ['--title', 'Plans'])).toBe(EXIT.done);
