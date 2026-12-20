@@ -1,3 +1,10 @@
+/**
+ * The value of `record` under `name`, or none: it reads only an own key, never a name that every
+ * object inherits, such as `toString`.
+ */
+export const ownValue = <T>(record: Readonly<Record<string, T>>, name: string): T | undefined =>
+  Object.hasOwn(record, name) ? record[name] : undefined;
+
 /** How many single-letter changes turn `a` into `b`: names of commands and options, all ASCII. */
 function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);

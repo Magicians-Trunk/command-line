@@ -9,7 +9,7 @@ import { isRequired } from './command-args.ts';
 import { written } from './commands.ts';
 import { UsageError } from './errors.ts';
 import { requires } from './input.ts';
-import { nearest } from './nearest.ts';
+import { nearest, ownValue } from './nearest.ts';
 
 /** The command that a command line names, and the words after its name. */
 export interface CommandWords {
@@ -45,14 +45,14 @@ const listed = new Intl.ListFormat('en', { type: 'disjunction' });
 export function wrongArguments({ name, rest }: CommandWords, args: ArgsDef) {
   const parsed: Record<string, unknown> = parseArgs([...rest], unchecked(args));
   const missing = Object.entries(args)
-    .filter(([key, arg]) => isRequired(arg) && parsed[key] === undefined)
+    .filter(([key, arg]) => isRequired(arg) && ownValue(parsed, key) === undefined)
     .map(([key]) => key);
   if (missing.length > 0) {
     const forms = missing.map((key) => written(key, args[key]!)).join(', ');
     return new UsageError(`${name} needs ${forms}.`, missing);
   }
   for (const [key, arg] of Object.entries(args)) {
-    const value = parsed[key];
+    const value = ownValue(parsed, key);
     if (arg.type !== 'enum' || typeof value !== 'string') {
       continue;
     }
@@ -81,7 +81,7 @@ const listedAll = new Intl.ListFormat('en', { type: 'conjunction' });
 export function missingInput({ name, rest }: CommandWords, args: ArgsDef, schema: z.ZodObject) {
   const parsed: Record<string, unknown> = parseArgs([...rest], unchecked(args));
   const missing = Object.keys(args).filter(
-    (key) => requires(schema, key) && parsed[key] === undefined,
+    (key) => requires(schema, key) && ownValue(parsed, key) === undefined,
   );
   if (missing.length === 0) {
     return undefined;

@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { defineCommand } from './commands.ts';
 import type { CommandDef } from 'citty';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { addNote, notes, vault } from '../test/notes-tool.ts';
+import { addNote, inheritedNames, notes, vault } from '../test/notes-tool.ts';
 import { resolve } from './commands.ts';
 import { helpText, toolHelp } from './help.ts';
 import { commandLine } from './run.ts';
@@ -53,6 +53,12 @@ describe('the help of a tool', () => {
     expect(help).not.toContain('--version');
     expect(help).not.toContain('Report a bug');
     expect(help).toMatch(/Run other <command> --help .*\.\n$/);
+  });
+
+  it.each(inheritedNames)('gives no examples to a tool named %s', async (name) => {
+    const help = await shownOf({ name, description: 'D.', groups: [], examples: {}, errors: [] });
+    expect(help).toMatch(new RegExp(`^${name}: D\\.\\n`));
+    expect(help).not.toContain('Examples:');
   });
 
   it('lists the commands of a command group by their whole names, in a help group that asks for it', async () => {

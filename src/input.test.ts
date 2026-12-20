@@ -1,10 +1,14 @@
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { pinNote, pins } from '../test/notes-tool.ts';
+import { z } from 'zod';
+import { inheritedOptionNames, pinNote, pins } from '../test/notes-tool.ts';
+import { defineCommand } from './commands.ts';
 import { EXIT } from './exit-codes.ts';
 import { toolHelp } from './help.ts';
 import { listed } from './input.ts';
+import type { InputCommand } from './input.ts';
 import { runCommandLine } from './run.ts';
+import type { Tool } from './tool.ts';
 
 afterEach(() => {
   pins.length = 0;
@@ -98,6 +102,37 @@ describe('a command with the schema of its input', () => {
     expect(place.stderr.split('\n')[0]).toBe('--place takes an object, not top.');
     expect(pins).toEqual([]);
   });
+});
+
+describe('a command whose options are named after names that every object inherits', () => {
+  const markArgs = {
+    title: { type: 'string', description: 'The title.' },
+    toString: { type: 'boolean', description: 'The toString option.' },
+    constructor: { type: 'boolean', description: 'The constructor option.' },
+    hasOwnProperty: { type: 'boolean', description: 'The hasOwnProperty option.' },
+  } as const;
+  const mark: InputCommand<typeof markArgs> = {
+    ...defineCommand({ args: markArgs, run() {} }),
+    input: z.object({ title: z.string() }),
+  };
+  const tool: Tool = {
+    name: 'mark',
+    description: 'Mark a note.',
+    groups: [],
+    command: mark,
+    examples: {},
+    errors: [],
+  };
+
+  it.each(inheritedOptionNames)(
+    'does not require %s, when its schema leaves it out',
+    async (name) => {
+      const help = stripVTControlCharacters(await toolHelp(tool, process.stdout));
+      expect(help).toContain('Usage: mark --title <title> [options]\n');
+      expect(help).toContain(`\n  --${name}\n      The ${name} option.\n`);
+      expect(await runCommandLine(tool, ['--title', 'Plans'])).toBe(EXIT.done);
+    },
+  );
 });
 
 describe('listed', () => {

@@ -1,8 +1,12 @@
 import { PassThrough } from 'node:stream';
 import { runCommand } from 'citty';
+import type { ArgsDef } from 'citty';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { z } from 'zod';
 import {
   addNote,
+  inheritedNames,
+  inheritedOptionNames,
   LockedError,
   NoNoteError,
   notes,
@@ -16,6 +20,7 @@ import { defineCommand, lazyCommands } from './commands.ts';
 import type { Commands, ToolRun } from './commands.ts';
 import { EXIT } from './exit-codes.ts';
 import type { ExitCode } from './exit-codes.ts';
+import type { InputCommand } from './input.ts';
 import { runCommandLine, usageErrorOf } from './run.ts';
 import { commandKeeping } from './tool-command.ts';
 import type { Tool, ToolError } from './tool.ts';
@@ -45,6 +50,23 @@ async function ran(rawArgs: string[], tool: Tool = notes) {
 function stopsOn(thrown: unknown) {
   reading.notes = () => {
     throw thrown;
+  };
+}
+
+/** A tool that is one command, which needs the option `name`, or `-n`, by its args or by its schema. */
+function needing(name: string, by: 'args' | 'schema'): Tool {
+  const args: ArgsDef = {
+    [name]: { type: 'string', description: 'The value.', alias: 'n', required: by === 'args' },
+  };
+  const command = defineCommand({ args, run: () => void process.stdout.write('Ran.\n') });
+  const checked: InputCommand = { ...command, input: z.object({ [name]: z.string() }) };
+  return {
+    name: 'need',
+    description: 'Need.',
+    groups: [],
+    command: by === 'args' ? command : checked,
+    examples: {},
+    errors: [],
   };
 }
 
@@ -146,6 +168,94 @@ describe('a wrong command line', () => {
       'notes tag has no command nothing.\nRun notes tag --help to see its commands.\n',
     );
   });
+
+  it.each(inheritedNames)('has no command named %s, also with --help', async (name) => {
+    for (const rawArgs of [[name], [name, '--help']]) {
+      expect(await ran(rawArgs)).toEqual({
+        stdout: '',
+        stderr: `notes has no command ${name}.\nRun notes --help to see its commands.\n`,
+        exit: EXIT.usage,
+      });
+    }
+    expect(await ran(['tag', name])).toEqual({
+      stdout: '',
+      stderr: `notes tag has no command ${name}.\nRun notes tag --help to see its commands.\n`,
+      exit: EXIT.usage,
+    });
+  });
+
+  it('runs a command of its own named after a name that every object inherits, and names it as the nearest', async () => {
+    const own: Tool = {
+      name: 'own',
+      description: 'Own.',
+      groups: [
+        {
+          title: 'Own',
+          commands: {
+            toString: defineCommand({ run: () => void process.stdout.write('Ran.\n') }),
+            construct: defineCommand({ run() {} }),
+          },
+        },
+      ],
+      examples: {},
+      errors: [],
+    };
+    expect(await ran(['toString'], own)).toEqual({ stdout: 'Ran.\n', stderr: '', exit: EXIT.done });
+    expect(await ran(['constructor'], own)).toEqual({
+      stdout: '',
+      stderr:
+        'own has no command constructor. The nearest command is construct.\nRun own --help to see its commands.\n',
+      exit: EXIT.usage,
+    });
+  });
+
+  it.each([
+    ['toString', ''],
+    ['constructor', ''],
+    [
+      '__proto__',
+      ' If --__proto__ is the value of an option, write it after an equals sign, such as --option=--__proto__.',
+    ],
+    ['hasOwnProperty', ''],
+  ])('has no option named %s', async (name, asValue) => {
+    expect(await ran(['read', 'Plans', `--${name}`])).toEqual({
+      stdout: '',
+      stderr: `notes read has no option --${name}.${asValue}\n\n${readHelp}`,
+      exit: EXIT.usage,
+    });
+    expect(await ran([`--${name}`, 'read', 'Plans'])).toEqual({
+      stdout: '',
+      stderr: `notes has no option --${name}.${asValue}\nRun notes --help to see its commands.\n`,
+      exit: EXIT.usage,
+    });
+  });
+
+  it.each(inheritedOptionNames)(
+    'needs a required option named %s, and takes it under its name or its alias',
+    async (name) => {
+      const tool = needing(name, 'args');
+      expect(await ran([], tool)).toEqual({
+        stdout: '',
+        stderr: `need needs -n, --${name}.\n\n  -n, --${name}  The value.\n\nRun need --help to see its arguments and options.\n`,
+        exit: EXIT.usage,
+      });
+      const done = { stdout: 'Ran.\n', stderr: '', exit: EXIT.done };
+      expect(await ran([`--${name}`, 'Plans'], tool)).toEqual(done);
+      expect(await ran(['-n', 'Plans'], tool)).toEqual(done);
+    },
+  );
+
+  it.each([[[]], [['--help']], [['Plans']], [['--__proto__', 'Plans']], [['-n', 'Plans']]])(
+    'tells an option named __proto__ as a bug in the tool, for %j',
+    async (rawArgs) => {
+      const { stdout, stderr, exit } = await ran(rawArgs, needing('__proto__', 'args'));
+      expect({ stdout, exit }).toEqual({ stdout: '', exit: EXIT.failed });
+      expect(stderr).toMatch(
+        /^TypeError: An option cannot be named __proto__, since the parser drops its value\. Give it another name\.\n/,
+      );
+      expect(stderr).toMatch(/\n\nThis is a bug in need\.\n$/);
+    },
+  );
 
   it('needs a command of the tool, with nothing else on the command line', async () => {
     expect((await ran([])).stderr).toMatch(/^notes needs a command\.\n\nnotes: Read and change/);
@@ -620,6 +730,16 @@ describe('the usage error of a command line, before its command runs', () => {
     'for a command with the schema of its input, %j names what the schema requires: %j',
     async (rawArgs, error) => {
       expect(await usageErrorOf(pinNote, rawArgs)).toBe(error);
+    },
+  );
+
+  it.each(inheritedOptionNames)(
+    'names a required option named %s that the command line does not give',
+    async (name) => {
+      for (const by of ['args', 'schema'] as const) {
+        expect(await usageErrorOf(needing(name, by), [])).toBe(`need needs -n, --${name}.`);
+        expect(await usageErrorOf(needing(name, by), ['-n', 'Plans'])).toBeUndefined();
+      }
     },
   );
 
