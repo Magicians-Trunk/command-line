@@ -169,21 +169,19 @@ describe('a wrong command line', () => {
     );
   });
 
-  it('has no command named after a name that every object inherits, also with --help', async () => {
-    for (const name of inheritedNames) {
-      for (const rawArgs of [[name], [name, '--help']]) {
-        expect(await ran(rawArgs)).toEqual({
-          stdout: '',
-          stderr: `notes has no command ${name}.\nRun notes --help to see its commands.\n`,
-          exit: EXIT.usage,
-        });
-      }
-      expect(await ran(['tag', name])).toEqual({
+  it.each(inheritedNames)('has no command named %s, also with --help', async (name) => {
+    for (const rawArgs of [[name], [name, '--help']]) {
+      expect(await ran(rawArgs)).toEqual({
         stdout: '',
-        stderr: `notes tag has no command ${name}.\nRun notes tag --help to see its commands.\n`,
+        stderr: `notes has no command ${name}.\nRun notes --help to see its commands.\n`,
         exit: EXIT.usage,
       });
     }
+    expect(await ran(['tag', name])).toEqual({
+      stdout: '',
+      stderr: `notes tag has no command ${name}.\nRun notes tag --help to see its commands.\n`,
+      exit: EXIT.usage,
+    });
   });
 
   it('runs a command of its own named after a name that every object inherits, and names it as the nearest', async () => {
@@ -211,15 +209,25 @@ describe('a wrong command line', () => {
     });
   });
 
-  it('has no option named after a name that every object inherits', async () => {
-    for (const name of inheritedNames) {
-      const after = await ran(['read', 'Plans', `--${name}`]);
-      expect(after.exit).toBe(EXIT.usage);
-      expect(after.stderr.startsWith(`notes read has no option --${name}.`)).toBe(true);
-      const before = await ran([`--${name}`, 'read', 'Plans']);
-      expect(before.exit).toBe(EXIT.usage);
-      expect(before.stderr.startsWith(`notes has no option --${name}.`)).toBe(true);
-    }
+  it.each([
+    ['toString', ''],
+    ['constructor', ''],
+    [
+      '__proto__',
+      ' If --__proto__ is the value of an option, write it after an equals sign, such as --option=--__proto__.',
+    ],
+    ['hasOwnProperty', ''],
+  ])('has no option named %s', async (name, asValue) => {
+    expect(await ran(['read', 'Plans', `--${name}`])).toEqual({
+      stdout: '',
+      stderr: `notes read has no option --${name}.${asValue}\n\n${readHelp}`,
+      exit: EXIT.usage,
+    });
+    expect(await ran([`--${name}`, 'read', 'Plans'])).toEqual({
+      stdout: '',
+      stderr: `notes has no option --${name}.${asValue}\nRun notes --help to see its commands.\n`,
+      exit: EXIT.usage,
+    });
   });
 
   it.each(inheritedOptionNames)(

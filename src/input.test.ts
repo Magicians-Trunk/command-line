@@ -124,14 +124,15 @@ describe('a command whose options are named after names that every object inheri
     errors: [],
   };
 
-  it('requires none of them, when its schema leaves them out', async () => {
-    const help = stripVTControlCharacters(await toolHelp(tool, process.stdout));
-    expect(help).toContain('Usage: mark --title <title> [options]\n');
-    for (const name of inheritedOptionNames) {
+  it.each(inheritedOptionNames)(
+    'does not require %s, when its schema leaves it out',
+    async (name) => {
+      const help = stripVTControlCharacters(await toolHelp(tool, process.stdout));
+      expect(help).toContain('Usage: mark --title <title> [options]\n');
       expect(help).toContain(`\n  --${name}\n      The ${name} option.\n`);
-    }
-    expect(await runCommandLine(tool, ['--title', 'Plans'])).toBe(EXIT.done);
-  });
+      expect(await runCommandLine(tool, ['--title', 'Plans'])).toBe(EXIT.done);
+    },
+  );
 });
 
 describe('listed', () => {

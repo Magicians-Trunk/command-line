@@ -55,12 +55,10 @@ describe('the help of a tool', () => {
     expect(help).toMatch(/Run other <command> --help .*\.\n$/);
   });
 
-  it('gives no examples to a tool named after a name that every object inherits', async () => {
-    for (const name of inheritedNames) {
-      const help = await shownOf({ name, description: 'D.', groups: [], examples: {}, errors: [] });
-      expect(help).toMatch(new RegExp(`^${name}: D\\.\\n`));
-      expect(help).not.toContain('Examples:');
-    }
+  it.each(inheritedNames)('gives no examples to a tool named %s', async (name) => {
+    const help = await shownOf({ name, description: 'D.', groups: [], examples: {}, errors: [] });
+    expect(help).toMatch(new RegExp(`^${name}: D\\.\\n`));
+    expect(help).not.toContain('Examples:');
   });
 
   it('lists the commands of a command group by their whole names, in a help group that asks for it', async () => {
