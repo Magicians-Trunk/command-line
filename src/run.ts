@@ -10,7 +10,7 @@ import type { ExitCode } from './exit-codes.ts';
 import { helpText, hidesCommands, toolHelp } from './help.ts';
 import { inputOf } from './input.ts';
 import type { HelpStream } from './help.ts';
-import { nearest } from './nearest.ts';
+import { nearest, ownValue } from './nearest.ts';
 import { unknownGroupOption, unknownOption } from './options.ts';
 import { tell, tellBug, tellJson, toldOf } from './told.ts';
 import { asksJson, commandKeeping, ownErrors, OwnErrorsNotLoaded } from './tool-command.ts';
@@ -70,7 +70,7 @@ async function commandAt(
       return { def, name: above, names, rest, leading, setUp };
     }
     const key = rest[at]!;
-    const sub = Object.hasOwn(subCommands, key) ? subCommands[key] : undefined;
+    const sub = ownValue(subCommands, key);
     if (!sub) {
       const unknown = { above, name: key, has: Object.keys(subCommands) };
       return { def, name: above, names, rest, leading, setUp, unknown };

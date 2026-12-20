@@ -9,6 +9,7 @@ import { argsOf, formOf, requiredOf } from './command-args.ts';
 import { resolve, written } from './commands.ts';
 import { EXIT_MEANINGS } from './exit-codes.ts';
 import type { ExitCode } from './exit-codes.ts';
+import { ownValue } from './nearest.ts';
 import type { Tool } from './tool.ts';
 
 /** The width that the help wraps its text to. */
@@ -206,7 +207,7 @@ const exitLine = ({ name }: Tool) =>
 
 /** The examples of a command, each what it does, then the command line, under their heading. */
 function exampleLines({ examples }: Tool, name: string, stream: HelpStream): string[] {
-  const lines = (Object.hasOwn(examples, name) ? examples[name]! : []).flatMap(([about, line]) => [
+  const lines = (ownValue(examples, name) ?? []).flatMap(([about, line]) => [
     `  ${about}`,
     `    ${line}`,
     '',

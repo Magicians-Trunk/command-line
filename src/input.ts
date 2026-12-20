@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { written } from './commands.ts';
 import type { Command } from './commands.ts';
 import { UsageError } from './errors.ts';
-import { nearest } from './nearest.ts';
+import { nearest, ownValue } from './nearest.ts';
 
 /** A command with the schema of its whole input. */
 export type InputCommand<T extends ArgsDef = ArgsDef> = Command<T> & {
@@ -21,7 +21,7 @@ export const inputOf = (command: CommandDef): z.ZodObject | undefined =>
 
 /** Whether `schema` requires the value of `key`: a value it leaves out fails the schema. */
 export function requires(schema: z.ZodObject, key: string): boolean {
-  const value = Object.hasOwn(schema.shape, key) ? schema.shape[key] : undefined;
+  const value = ownValue(schema.shape, key);
   return value !== undefined && !value.safeParse(undefined).success;
 }
 

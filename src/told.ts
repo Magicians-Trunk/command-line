@@ -5,6 +5,7 @@ import { written } from './commands.ts';
 import { exitOf, UsageError } from './errors.ts';
 import { EXIT } from './exit-codes.ts';
 import type { ExitCode } from './exit-codes.ts';
+import { ownValue } from './nearest.ts';
 import { systemLine } from './system-errors.ts';
 import type { Tool, ToolError } from './tool.ts';
 
@@ -101,7 +102,7 @@ export function toldOf(
   }
   const { exit, about = [] } = known(error, own) ?? { exit: exitOf(error) };
   const forms = about.flatMap((key): Told['forms'] => {
-    const arg = Object.hasOwn(args, key) ? args[key] : undefined;
+    const arg = ownValue(args, key);
     if (!arg) {
       return [];
     }
