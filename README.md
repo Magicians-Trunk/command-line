@@ -5,9 +5,9 @@ github.com/unjs/citty
 Runs the command line of a tool whose commands are citty commands. It gives the tool its help, errors, exit codes and questions, by the [Command Line Interface Guidelines](https://clig.dev). It also holds the host guard, which keeps a run away from the host's trust. Use it in a package that has a command line. [scriv-tools](https://github.com/Magicians-Trunk/scriv-tools) uses it.
 
 ## Install @magicians/command-line
-The package is not on npm. Install it from its public Git repository, [Magicians-Trunk/command-line](https://github.com/Magicians-Trunk/command-line), with citty beside it:
+The package is not on npm. Install it from its public Git repository, [Magicians-Trunk/command-line](https://github.com/Magicians-Trunk/command-line). citty and zod are its peer dependencies, so your app installs them too:
 ```
-pnpm add github:Magicians-Trunk/command-line citty
+pnpm add github:Magicians-Trunk/command-line citty zod
 ```
 pnpm builds a package from a Git repository only when `allowBuilds` in `pnpm-workspace.yaml` names the package at its commit. pnpm stops, and prints the entry to add. Add the entry. Then run the command again.
 
@@ -23,14 +23,14 @@ This page uses these terms:
 * Option - a word that starts with `-`, such as `--json`. Some options take a value.
 * Exit code - the number from 0 to 7 that a command gives when it stops.
 * Bug - a fault in the code of a tool.
-* Host guard - the switch that keeps a run away from the host's trust: its keychain, its trust store, the administrator, LaunchAgents, Homebrew and Time Machine.
+* Host guard - the switch that keeps a run away from the host's trust: its keychain, its trust store, the administrator, LaunchAgents, Homebrew, winget and Time Machine.
 * Guarded run - a process in which a call turned the host guard on. It stays on until the process ends.
 * Stand-in - the answer that a guarded run gives in place of a host command. It changes nothing.
 * Wrapper - a command that runs the command in its arguments, such as `env` or `nohup`.
 
 ## Make a command line
 
-1. Add `@magicians/command-line` and `citty` to the dependencies of your package.
+1. Add `@magicians/command-line`, `citty` and `zod` to the dependencies of your package.
 2. Write each command with `defineCommand`, from `@magicians/command-line/commands`. Its `run` gives back an exit code from `EXIT`, or nothing when the command did all that it was told to do. The lint of `@magicians/config` refuses citty's own `defineCommand`.
 3. Describe the tool in a `Tool` (see: Parts of a tool).
 4. Give the `Tool` and `process.argv.slice(2)` to `runCommandLine`.
@@ -125,8 +125,8 @@ A tool that runs host commands asks the host guard before each one, from `@magic
 
 `hostGuarded` says whether the run is guarded. Outside a guarded run, `standIn` gives back nothing, and `refuseOnHost` refuses nothing. In a guarded run, the guard behaves as follows:
 
-* Stand-ins - `brew --version` answers `Homebrew (stand-in)`. On a Mac, a trust or removal of a certificate with `security`, and a folder kept out of Time Machine, count as done and change nothing. The function given to `guardHost` hears each certificate and Time Machine action.
-* Refusals - each other command on the guard's list throws a `HostRefused`, so the run stops there. The list holds the commands for the keychain, the trust store, the administrator, LaunchAgents, Homebrew and Time Machine. Its message says that the command would change this host. `refuseOnHost` throws the same error.
+* Stand-ins - `brew --version` answers `Homebrew (stand-in)`, and `winget --version` answers `winget (stand-in)`. On a Mac, a trust or removal of a certificate with `security`, and a folder kept out of Time Machine, count as done and change nothing. The function given to `guardHost` hears each certificate and Time Machine action.
+* Refusals - each other command on the guard's list throws a `HostRefused`, so the run stops there. The list holds the commands for the keychain, the trust store, the administrator, LaunchAgents, Homebrew, winget and Time Machine. Its message says that the command would change this host. `refuseOnHost` throws the same error.
 * Names - the guard reads the name of a command in any case, from its whole path, with or without `.exe`, such as `PowerShell.exe`.
 * Wrappers - the guard looks through a wrapper to the command that it runs, such as `security` in `env security`. It answers the command as it answers that command on its own.
 * PowerShell - a PowerShell command line passes only when its script runs nothing but five read-only commands for ports and processes. The guard refuses each other script, and each script that it cannot read as a plain list of commands.

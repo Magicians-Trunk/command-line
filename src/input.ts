@@ -3,17 +3,17 @@
  * schema alone decides what the command requires and which values it takes: the parser only reads
  * the command line, and the command checks its whole input once, with its answers in it.
  */
-import type { ArgDef, ArgsDef, CommandDef } from 'citty';
+import type { ArgsDef, CommandDef } from 'citty';
 import { z } from 'zod';
-import { isRequired, written } from './commands.ts';
+import { written } from './commands.ts';
 import type { Command } from './commands.ts';
 import { UsageError } from './errors.ts';
 import { nearest } from './nearest.ts';
 
 /** A command with the schema of its whole input. */
-export interface InputCommand<T extends ArgsDef = ArgsDef> extends Command<T> {
+export type InputCommand<T extends ArgsDef = ArgsDef> = Command<T> & {
   input: z.ZodObject;
-}
+};
 
 /** The schema of a command's whole input, or none. */
 export const inputOf = (command: CommandDef): z.ZodObject | undefined =>
@@ -23,12 +23,6 @@ export const inputOf = (command: CommandDef): z.ZodObject | undefined =>
 export function requires(schema: z.ZodObject, key: string): boolean {
   const value = schema.shape[key];
   return value !== undefined && !value.safeParse(undefined).success;
-}
-
-/** Whether a command requires an argument or option: by its schema when it has one, else by its `args`. */
-export function requiredOf(command: CommandDef): (key: string, arg: ArgDef) => boolean {
-  const schema = inputOf(command);
-  return schema ? (key) => requires(schema, key) : (_key, arg) => isRequired(arg) === true;
 }
 
 /**

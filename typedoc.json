@@ -6,7 +6,6 @@
     "src/commands.ts",
     "src/errors.ts",
     "src/exit-codes.ts",
-    "src/help.ts",
     "src/host-guard.ts",
     "src/input.ts",
     "src/json.ts",

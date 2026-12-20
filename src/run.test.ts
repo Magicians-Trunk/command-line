@@ -16,7 +16,8 @@ import { defineCommand, lazyCommands } from './commands.ts';
 import type { Commands, ToolRun } from './commands.ts';
 import { EXIT } from './exit-codes.ts';
 import type { ExitCode } from './exit-codes.ts';
-import { commandLine, runCommandLine, unknownCommand, usageErrorOf } from './run.ts';
+import { runCommandLine, usageErrorOf } from './run.ts';
+import { commandKeeping } from './tool-command.ts';
 import type { Tool, ToolError } from './tool.ts';
 
 const read = reading.notes;
@@ -27,7 +28,7 @@ afterEach(() => {
 });
 
 /** What `notes` with these arguments wrote, and the exit code its run gave back. */
-async function ran(rawArgs: string[], tool = notes) {
+async function ran(rawArgs: string[], tool: Tool = notes) {
   const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const written = (spy: typeof out) => spy.mock.calls.map(([chunk]) => String(chunk)).join('');
@@ -259,16 +260,6 @@ describe('a wrong command line', () => {
     expect((await ran(['--', 'read', 'Plans'])).stdout).toBe('Note Plans\n');
     expect((await ran(['--', '--nope', 'read', 'Plans'])).stderr).toBe('');
   });
-
-  it('names a command that a command group does not have, and none that is there', async () => {
-    expect(await unknownCommand(notes, ['tag', 'nope'])).toEqual({
-      above: 'notes tag',
-      name: 'nope',
-      has: ['set'],
-    });
-    expect(await unknownCommand(notes, ['tag', 'set'])).toBeUndefined();
-    expect(await unknownCommand(notes, ['--help'])).toBeUndefined();
-  });
 });
 
 describe('a command that stops', () => {
@@ -326,7 +317,7 @@ describe('a command that runs with the parser alone', () => {
     const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     try {
       const ended = { exit: EXIT.done };
-      await runCommand(commandLine(notes, ended), { rawArgs: ['read', 'Plans', '--jsn'] });
+      await runCommand(commandKeeping(notes, ended), { rawArgs: ['read', 'Plans', '--jsn'] });
       expect(String(err.mock.calls[0]?.[0])).toMatch(/^notes read has no option --jsn\./);
       expect(ended.exit).toBe(EXIT.usage);
     } finally {
@@ -603,6 +594,8 @@ describe('the usage error of a command line, before its command runs', () => {
     [['read', '--help'], undefined],
     [['tag', '-h'], undefined],
     [['reed'], 'notes has no command reed. The nearest command is read.'],
+    [['tag', 'nope'], 'notes tag has no command nope.'],
+    [['tag', 'set', 'Plans', '--to', 'a'], undefined],
     [['tag'], 'notes tag needs a command.'],
     [['--hlep', 'read', 'Plans'], 'notes has no option --hlep. The nearest option is --help.'],
     [['read', 'Plans', '--jsn'], 'notes read has no option --jsn. The nearest option is --json.'],

@@ -22,10 +22,6 @@
       "types": "./dist/exit-codes.d.ts",
       "default": "./dist/exit-codes.js"
     },
-    "./help": {
-      "types": "./dist/help.d.ts",
-      "default": "./dist/help.js"
-    },
     "./host-guard": {
       "types": "./dist/host-guard.d.ts",
       "default": "./dist/host-guard.js"
@@ -70,10 +66,6 @@
         "types": "./dist/exit-codes.d.ts",
         "default": "./dist/exit-codes.js"
       },
-      "./help": {
-        "types": "./dist/help.d.ts",
-        "default": "./dist/help.js"
-      },
       "./host-guard": {
         "types": "./dist/host-guard.d.ts",
         "default": "./dist/host-guard.js"
@@ -107,7 +99,7 @@
     "slop:check": "aislop ci",
     "knip": "knip --tsConfig tsconfig.build.json"
   },
-  "dependencies": {
+  "peerDependencies": {
     "citty": "^0.2.2",
     "zod": "^4.6.7"
   },
@@ -116,11 +108,13 @@
     "@types/node": "24.19.1",
     "@vitest/coverage-v8": "5.1.2",
     "aislop": "0.24.0",
+    "citty": "0.2.2",
     "knip": "6.53.0",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
     "typescript": "6.0.3",
     "vite-plus": "1.10.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
   }
 }

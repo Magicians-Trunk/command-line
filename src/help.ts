@@ -5,9 +5,10 @@
  */
 import { styleText } from 'node:util';
 import type { ArgDef, ArgsDef, CommandDef, SubCommandsDef } from 'citty';
-import { formOf, resolve, written } from './commands.ts';
-import { EXIT_MEANINGS, SHORT_MEANINGS } from './exit-codes.ts';
-import { requiredOf } from './input.ts';
+import { formOf, requiredOf } from './command-args.ts';
+import { resolve, written } from './commands.ts';
+import { EXIT_MEANINGS } from './exit-codes.ts';
+import type { ExitCode } from './exit-codes.ts';
 import type { Tool } from './tool.ts';
 
 /** The width that the help wraps its text to. */
@@ -184,6 +185,18 @@ function exitCodeLines([code, meaning]: [string, string]): string[] {
 
 /** The exit codes, each with what it means. */
 const exitLines = () => Object.entries(EXIT_MEANINGS).flatMap(exitCodeLines);
+
+/** Each exit code in a few words, as a command's own help gives them. */
+const SHORT_MEANINGS: Record<ExitCode, string> = {
+  0: 'done',
+  1: 'failed',
+  2: 'usage error',
+  3: 'not found',
+  4: 'permission denied',
+  5: 'conflict',
+  6: 'difference found',
+  7: 'already there',
+};
 
 /** The exit codes on one line, as a command's own help gives them. */
 const exitLine = ({ name }: Tool) =>

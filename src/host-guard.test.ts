@@ -47,6 +47,16 @@ describe('a guarded run', () => {
     expect(() => standIn('brew', ['install', 'colima'])).toThrow(HostRefused);
   });
 
+  it("answers winget's version and refuses its other commands, by any name and in a wrapper", () => {
+    const path = 'C:\\Users\\ada\\AppData\\Local\\Microsoft\\WindowsApps\\WinGet.exe';
+    for (const winget of ['winget', 'winget.exe', path]) {
+      expect(standIn(winget, ['--version'])).toBe('winget (stand-in)');
+      expect(() => standIn(winget, ['install', '--id', 'Helm.Helm'])).toThrow(HostRefused);
+      expect(() => standIn('env', [winget, 'show', '--id', 'Helm.Helm'])).toThrow(HostRefused);
+    }
+    expect(standIn('env', ['winget', '--version'])).toBe('winget (stand-in)');
+  });
+
   it('answers trusting or removing a certificate as done, and says so', () => {
     expect(standIn('/usr/bin/security', ['add-trusted-cert', '-r', 'trustRoot', 'ca.pem'])).toBe(
       '',

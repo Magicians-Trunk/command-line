@@ -25,19 +25,12 @@ export interface ToolError {
   about?: readonly string[];
 }
 
-/** A tool with a command line: what it gives to its help and to its errors. */
-export interface Tool {
+/** What each tool gives to its help and to its errors. */
+export interface ToolAbout {
   /** Its name on the command line. */
   name: string;
   /** What it does, in a sentence. */
   description: string;
-  /** Its commands, in help groups, in the order its help lists them: the most used first. */
-  groups: readonly HelpGroup[];
-  /**
-   * The tool's own command. A tool with no help groups is this one command, with its arguments,
-   * options and `run`. Its `setup` and `cleanup` run around each command of the tool.
-   */
-  command?: ToolCommand;
   /** The examples that each command's help gives, by its whole command line. */
   examples: Readonly<Record<string, readonly Example[]>>;
   /**
@@ -53,3 +46,27 @@ export interface Tool {
    */
   tellVersion?: () => ExitCode | void;
 }
+
+/** A tool that is one command. */
+export interface OneCommandTool extends ToolAbout {
+  groups: readonly [];
+  /**
+   * The tool's own command, with its arguments, options and `run`. It has no commands under it: the
+   * commands of a tool go in its help groups.
+   */
+  command?: ToolCommand & { subCommands?: never };
+}
+
+/** A tool with commands in help groups. */
+export interface GroupedTool extends ToolAbout {
+  /** Its commands, in help groups, in the order its help lists them: the most used first. */
+  groups: readonly HelpGroup[];
+  /**
+   * The tool's own command, which has no `run` and no commands under it. Its `setup` and `cleanup`
+   * run around each command of the tool.
+   */
+  command?: ToolCommand & { run?: never; subCommands?: never };
+}
+
+/** A tool with a command line: one command, or commands in help groups, and never both. */
+export type Tool = OneCommandTool | GroupedTool;

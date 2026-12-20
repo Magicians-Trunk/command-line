@@ -5,7 +5,8 @@
 import { parseArgs } from 'citty';
 import type { ArgsDef } from 'citty';
 import type { z } from 'zod';
-import { isRequired, written } from './commands.ts';
+import { isRequired } from './command-args.ts';
+import { written } from './commands.ts';
 import { UsageError } from './errors.ts';
 import { requires } from './input.ts';
 import { nearest } from './nearest.ts';

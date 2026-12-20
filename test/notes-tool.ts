@@ -6,7 +6,7 @@ import { checkInput } from '../src/input.ts';
 import type { InputCommand } from '../src/input.ts';
 import { printJson } from '../src/json.ts';
 import { goAhead, noInput, yes } from '../src/questions.ts';
-import type { Tool, ToolError } from '../src/tool.ts';
+import type { GroupedTool, OneCommandTool, ToolError } from '../src/tool.ts';
 
 /** An error of the tool's own, about the note that a command line names. */
 export class NoNoteError extends Error {}
@@ -48,7 +48,7 @@ function printNote({ args }: CommandContext<typeof readArgs>): void {
 }
 
 /** A made-up tool, with a command of each shape. */
-export const notes: Tool = {
+export const notes: GroupedTool = {
   name: 'notes',
   description: 'Read and change notes.',
   groups: [
@@ -118,7 +118,7 @@ async function addTheNote({ args, rawArgs }: CommandContext<typeof addNoteArgs>)
 }
 
 /** A made-up tool that is one command, with a setup and a cleanup of its own. */
-export const addNote: Tool = {
+export const addNote: OneCommandTool = {
   name: 'add-note',
   description: 'Add a note. The note goes into the notes folder.',
   groups: [],
@@ -136,7 +136,7 @@ export const addNote: Tool = {
 export const sealed: string[] = [];
 
 /** A made-up tool with hidden commands, which only `--all` lists. */
-export const vault: Tool = {
+export const vault: GroupedTool = {
   name: 'vault',
   description: 'Keep secrets.',
   groups: [
@@ -207,7 +207,7 @@ const pinCommand: InputCommand<typeof pinArgs> = {
 };
 
 /** A made-up tool that is one command with the schema of its input, which alone decides what it requires. */
-export const pinNote: Tool = {
+export const pinNote: OneCommandTool = {
   name: 'pin-note',
   description: 'Pin a note.',
   groups: [],

@@ -3,6 +3,7 @@ import type {
   ArgsDef,
   CommandContext,
   CommandDef,
+  CommandMeta,
   Resolvable,
   SubCommandsDef,
 } from 'citty';
@@ -15,15 +16,53 @@ export type CommandRun = ExitCode | void | Promise<ExitCode | void>;
 export type ToolRun = (context: CommandContext) => CommandRun;
 
 /**
- * A command of a tool, with the types of its arguments and options: a citty command whose `run`
- * gives back its exit code, or nothing, and whose subcommands are commands of a tool too.
+ * What a command says of itself, such as its description. It leaves out citty's `alias`, since a
+ * command line finds a command only by its name.
  */
-export interface Command<T extends ArgsDef = ArgsDef> extends CommandDef<T> {
-  /** The commands under this one, by name. */
-  subCommands?: Resolvable<Commands>;
-  /** Does the command, and gives back its exit code, or nothing when it did all it was told. */
-  run?: (context: CommandContext<T>) => CommandRun;
+export type ToolMeta = Omit<CommandMeta, 'alias'>;
+
+/** The part of a command that says what it is. */
+export interface CommandSays {
+  /** What the command says of itself. */
+  meta?: Resolvable<ToolMeta>;
 }
+
+/** The part of a command that runs. It has no commands under it. */
+export interface RunPart<Run> {
+  /** Does the command, and gives back its exit code, or nothing when it did all it was told. */
+  run?: Run;
+  subCommands?: never;
+}
+
+/** The part of a command group that holds its commands. It has no `run`. */
+export interface GroupPart {
+  /** The commands under this one, by name. */
+  subCommands: Resolvable<Commands>;
+  run?: never;
+}
+
+/**
+ * What a command and a command group share, from citty. It leaves out citty's `default`, since a
+ * command group with no command is a usage error.
+ */
+export type CommandBase<T extends ArgsDef = ArgsDef> = Omit<
+  CommandDef<T>,
+  'meta' | 'default' | 'subCommands' | 'run'
+> &
+  CommandSays;
+
+/** A command that runs, with the types of its arguments and options. */
+export type RunnableCommand<T extends ArgsDef = ArgsDef> = CommandBase<T> &
+  RunPart<(context: CommandContext<T>) => CommandRun>;
+
+/** A command group: its subcommands are commands of a tool too. */
+export type CommandGroup<T extends ArgsDef = ArgsDef> = CommandBase<T> & GroupPart;
+
+/**
+ * A command of a tool, with the types of its arguments and options: a citty command whose `run`
+ * gives back its exit code, or nothing, or a command group. It is never both.
+ */
+export type Command<T extends ArgsDef = ArgsDef> = RunnableCommand<T> | CommandGroup<T>;
 
 /**
  * A command with any arguments and options, as citty takes it under another command.
@@ -40,20 +79,26 @@ export type CittyCommand = Exclude<
  * a promise that gives it. Its `run` gives back its exit code, or nothing. The type of its `run`
  * takes any context, so a command with arguments and options of its own is one too.
  */
-export type ToolCommand = CittyCommand &
-  Pick<Command, 'subCommands'> & {
-    /**
-     * Does the command, and gives back its exit code, or nothing when it did all that it was told.
-     */
-    run?: (context: never) => CommandRun;
-  };
+export type ToolCommand = Omit<CittyCommand, 'meta' | 'default' | 'subCommands'> &
+  CommandSays &
+  (RunPart<(context: never) => CommandRun> | GroupPart);
 
 /** A tool's commands by name, each as it is, from a promise, or from a function that gives it. */
-export type Commands = Record<string, Resolvable<ToolCommand>>;
+export interface Commands {
+  [name: string]: Resolvable<ToolCommand>;
+}
 
-/** A command of a tool, with the types of its arguments and options. */
-export const defineCommand = <const T extends ArgsDef = ArgsDef>(def: Command<T>): Command<T> =>
-  def;
+/** A command that runs, with the types of its arguments and options. */
+export function defineCommand<const T extends ArgsDef = ArgsDef>(
+  def: RunnableCommand<T>,
+): RunnableCommand<T>;
+/** A command group, with the types of its arguments and options. */
+export function defineCommand<const T extends ArgsDef = ArgsDef>(
+  def: CommandGroup<T>,
+): CommandGroup<T>;
+export function defineCommand<const T extends ArgsDef = ArgsDef>(def: Command<T>): Command<T> {
+  return def;
+}
 
 /**
  * The `run` of `command`, to call with any context. Each command's `run` was checked against
@@ -86,14 +131,6 @@ export function lazyCommands<Loaded extends Commands>(
   );
 }
 
-/** The arguments and options that a command takes: none when it defines none. */
-export const argsOf = async (command: CommandDef): Promise<ArgsDef> =>
-  resolve<ArgsDef>(command.args ?? {});
-
-/** Whether the command cannot run without the argument or option. */
-export const isRequired = (arg: ArgDef) =>
-  arg.type === 'positional' ? arg.required !== false && arg.default === undefined : arg.required;
-
 /** How a command line writes an argument, in capitals, or an option, as its flags. */
 export function written(key: string, arg: ArgDef): string {
   if (arg.type === 'positional') {
@@ -101,14 +138,6 @@ export function written(key: string, arg: ArgDef): string {
   }
   const alias = 'alias' in arg ? arg.alias : undefined;
   return [...[alias ?? []].flat().map((each) => `-${each}`), `--${key}`].join(', ');
-}
-
-/** How the help writes an argument or option: an argument in capitals, an option with its flags and the value it takes. */
-export function formOf(key: string, arg: ArgDef): string {
-  const flags = written(key, arg);
-  return arg.type === 'boolean' || arg.type === 'positional'
-    ? flags
-    : `${flags} <${arg.valueHint ?? key}>`;
 }
 
 /** The words of a command line before `--`, after which nothing is an option. */

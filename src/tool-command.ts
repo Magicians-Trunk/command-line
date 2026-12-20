@@ -1,0 +1,135 @@
+/** A tool's whole command line as one citty command, whose run keeps its exit code. */
+import { parseArgs } from 'citty';
+import type { ArgsDef, CommandContext, CommandDef, SubCommandsDef } from 'citty';
+import { argsOf } from './command-args.ts';
+import { argsBeforeEnd, resolve, runOf } from './commands.ts';
+import type { Commands, ToolCommand, ToolRun } from './commands.ts';
+import { EXIT } from './exit-codes.ts';
+import type { ExitCode } from './exit-codes.ts';
+import { unknownOption } from './options.ts';
+import { asksNoInput } from './questions.ts';
+import { tell, toldOf } from './told.ts';
+import type { Tool, ToolError } from './tool.ts';
+
+/** What citty runs for a command. */
+type CittyRun = NonNullable<CommandDef['run']>;
+
+/**
+ * Where one run of a tool's command line keeps the exit code its command ends with. Each run has
+ * its own, so a command that goes on after its run ends never sets the exit code of another run.
+ */
+export interface Ended {
+  exit: ExitCode;
+}
+
+/** Whether a command line asks for its output, and its errors, as JSON. */
+export const asksJson = (rawArgs: readonly string[]) => argsBeforeEnd(rawArgs).includes('--json');
+
+/**
+ * The tool's own errors could not load, so it tells `told`, the error it was to tell, as a bug, with
+ * what stopped the load.
+ */
+export class OwnErrorsNotLoaded extends AggregateError {
+  constructor(tool: Tool, told: unknown, failure: unknown) {
+    super(
+      [told, failure],
+      `${tool.name} could not load its own errors, so it tells this error as a bug.`,
+    );
+    this.name = 'OwnErrorsNotLoaded';
+  }
+}
+
+/** The tool's own errors, to tell `told` with. When they cannot load, that is a bug. */
+export async function ownErrors(tool: Tool, told: unknown): Promise<readonly ToolError[]> {
+  try {
+    return await resolve(tool.errors);
+  } catch (failure) {
+    throw new OwnErrorsNotLoaded(tool, told, failure);
+  }
+}
+
+/**
+ * The context of a command, with `--no-input` read as the option `no-input`. The parser reads it as
+ * `input: false` too, which would give a command's own `input` a value that nobody gave.
+ */
+function withNoInput(context: CommandContext, args: ArgsDef): CommandContext {
+  if (!asksNoInput(context.rawArgs)) {
+    return context;
+  }
+  const end = argsBeforeEnd(context.rawArgs).length;
+  const rawArgs = context.rawArgs.filter((arg, at) => at >= end || arg !== '--no-input');
+  return { ...context, args: Object.assign(parseArgs(rawArgs, args), { 'no-input': true }) };
+}
+
+/**
+ * The `run` of the command `name`, which refuses an option it does not take. It tells a wrong
+ * command line as usage, and anything else it cannot do in one line with where its help is. Both
+ * go to stderr. It keeps the exit code in `ended`: the one that `run` gives back, or the one for
+ * what went wrong. A bug goes on to its caller.
+ */
+function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended: Ended): CittyRun {
+  return async (context) => {
+    const args = await argsOf(def);
+    try {
+      const unknown = unknownOption(name, context.rawArgs, args);
+      if (unknown) {
+        throw unknown;
+      }
+      ended.exit = (await run(withNoInput(context, args))) ?? EXIT.done;
+    } catch (error) {
+      const told = toldOf(error, args, await ownErrors(tool, error));
+      if (told === undefined) {
+        throw error;
+      }
+      ended.exit = tell(name, told, asksJson(context.rawArgs));
+    }
+  };
+}
+
+/**
+ * Names each command by its whole command line, `above` and its own name, so its usage says how to
+ * run it. The `run` of each command is {@link guarded}. Each command names its subcommands under it.
+ * A command loads only when a command line or a help reaches it.
+ */
+function named(tool: Tool, commands: Commands, above: string, ended: Ended): SubCommandsDef {
+  return Object.fromEntries(
+    Object.entries(commands).map(([key, sub]) => [
+      key,
+      async (): Promise<CommandDef> => {
+        const command = `${above} ${key}`;
+        const def: ToolCommand = await resolve(sub);
+        const meta = { ...(await resolve(def.meta)), name: command };
+        const subCommands = await resolve(def.subCommands);
+        const run = runOf(def);
+        return {
+          ...def,
+          meta,
+          ...(subCommands && { subCommands: named(tool, subCommands, command, ended) }),
+          ...(run && { run: guarded(tool, command, def, run, ended) }),
+        };
+      },
+    ]),
+  );
+}
+
+/**
+ * A tool's whole command line, as one command: the tool's own command, with the commands of its
+ * help groups under it. A run of it keeps the exit code of its command in `ended`.
+ */
+export function commandKeeping(tool: Tool, ended: Ended): CommandDef {
+  const { command = {}, groups, name, description } = tool;
+  const run = runOf(command);
+  return {
+    ...command,
+    meta: { name, description },
+    ...(groups.length > 0 && {
+      subCommands: named(
+        tool,
+        Object.fromEntries(groups.flatMap(({ commands }) => Object.entries(commands))),
+        name,
+        ended,
+      ),
+    }),
+    ...(run && { run: guarded(tool, name, command, run, ended) }),
+  };
+}

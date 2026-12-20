@@ -3,7 +3,7 @@ import { powershellCommands } from './powershell-script.ts';
 
 /**
  * The host commands that reach the host's trust: its keychain and trust store, the administrator,
- * LaunchAgents, Homebrew and Time Machine. A guarded run never runs them, whichever part of the
+ * LaunchAgents, Homebrew, winget and Time Machine. A guarded run never runs them, whichever part of the
  * tool asks.
  */
 const trustCommands = new Set([
@@ -14,6 +14,7 @@ const trustCommands = new Set([
   'osascript',
   'launchctl',
   'brew',
+  'winget',
   'certutil',
 ]);
 
@@ -93,6 +94,12 @@ const stubbed: [RegExp, string][] = [
   [/^tmutil addexclusion /, 'Time Machine settings'],
 ];
 
+/** The version that a guarded run gives for each package manager, by the command line that asks it. */
+const versions = new Map([
+  ['brew --version', 'Homebrew (stand-in)'],
+  ['winget --version', 'winget (stand-in)'],
+]);
+
 let tell: ((message: string) => void) | undefined;
 
 /** A host-trust action a guarded run refused, so the run stops there. */
@@ -117,10 +124,10 @@ export function refuseOnHost(what: string): void {
 }
 
 /**
- * The stand-in's answer for `command`, in a guarded run: `brew --version`, trusting or removing a
- * certificate, and keeping a folder out of Time Machine, which change nothing. The stand-in
- * refuses every other host-trust command, and every PowerShell script that runs more than the
- * harmless commands. It reads the command's name in any case, and looks through each wrapper to
+ * The stand-in's answer for `command`, in a guarded run: `brew --version`, `winget --version`,
+ * trusting or removing a certificate, and keeping a folder out of Time Machine, which change
+ * nothing. The stand-in refuses every other host-trust command, and every PowerShell script that
+ * runs more than the harmless commands. It reads the command's name in any case, and looks through each wrapper to
  * the command that it runs. Outside a guarded run, or for any other command, there is none.
  */
 export function standIn(command: string, commandArgs: string[]): string | undefined {
@@ -129,8 +136,9 @@ export function standIn(command: string, commandArgs: string[]): string | undefi
     return undefined;
   }
   const line = [name, ...args].join(' ');
-  if (line === 'brew --version') {
-    return 'Homebrew (stand-in)';
+  const version = versions.get(line);
+  if (version !== undefined) {
+    return version;
   }
   const changes = stubbed.find(([action]) => action.test(line))?.[1];
   if (changes === undefined) {

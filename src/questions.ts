@@ -1,6 +1,4 @@
 import { createInterface } from 'node:readline/promises';
-import { parseArgs } from 'citty';
-import type { ArgsDef, CommandContext } from 'citty';
 import { argsBeforeEnd } from './commands.ts';
 
 /** The option that turns off every question, for a command that can ask one. */
@@ -18,19 +16,6 @@ export const noInput = {
  */
 export const asksNoInput = (rawArgs: readonly string[]) =>
   argsBeforeEnd(rawArgs).includes('--no-input');
-
-/**
- * The context of a command, with `--no-input` read as the option `no-input`. The parser reads it as
- * `input: false` too, which would give a command's own `input` a value that nobody gave.
- */
-export function withNoInput(context: CommandContext, args: ArgsDef): CommandContext {
-  if (!asksNoInput(context.rawArgs)) {
-    return context;
-  }
-  const end = argsBeforeEnd(context.rawArgs).length;
-  const rawArgs = context.rawArgs.filter((arg, at) => at >= end || arg !== '--no-input');
-  return { ...context, args: Object.assign(parseArgs(rawArgs, args), { 'no-input': true }) };
-}
 
 /**
  * The option that agrees to each yes or no question of a command, for a command that asks one. It
