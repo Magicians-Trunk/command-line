@@ -1,9 +1,12 @@
 import { PassThrough } from 'node:stream';
 import { runCommand } from 'citty';
+import type { ArgsDef } from 'citty';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { z } from 'zod';
 import {
   addNote,
   inheritedNames,
+  inheritedOptionNames,
   LockedError,
   NoNoteError,
   notes,
@@ -17,6 +20,7 @@ import { defineCommand, lazyCommands } from './commands.ts';
 import type { Commands, ToolRun } from './commands.ts';
 import { EXIT } from './exit-codes.ts';
 import type { ExitCode } from './exit-codes.ts';
+import type { InputCommand } from './input.ts';
 import { runCommandLine, usageErrorOf } from './run.ts';
 import { commandKeeping } from './tool-command.ts';
 import type { Tool, ToolError } from './tool.ts';
@@ -46,6 +50,23 @@ async function ran(rawArgs: string[], tool: Tool = notes) {
 function stopsOn(thrown: unknown) {
   reading.notes = () => {
     throw thrown;
+  };
+}
+
+/** A tool that is one command, which needs the option `name`, or `-n`, by its args or by its schema. */
+function needing(name: string, by: 'args' | 'schema'): Tool {
+  const args: ArgsDef = {
+    [name]: { type: 'string', description: 'The value.', alias: 'n', required: by === 'args' },
+  };
+  const command = defineCommand({ args, run: () => void process.stdout.write('Ran.\n') });
+  const checked: InputCommand = { ...command, input: z.object({ [name]: z.string() }) };
+  return {
+    name: 'need',
+    description: 'Need.',
+    groups: [],
+    command: by === 'args' ? command : checked,
+    examples: {},
+    errors: [],
   };
 }
 
@@ -200,6 +221,21 @@ describe('a wrong command line', () => {
       expect(before.stderr.startsWith(`notes has no option --${name}.`)).toBe(true);
     }
   });
+
+  it.each(inheritedOptionNames)(
+    'needs a required option named %s, and takes it under its name or its alias',
+    async (name) => {
+      const tool = needing(name, 'args');
+      expect(await ran([], tool)).toEqual({
+        stdout: '',
+        stderr: `need needs -n, --${name}.\n\n  -n, --${name}  The value.\n\nRun need --help to see its arguments and options.\n`,
+        exit: EXIT.usage,
+      });
+      const done = { stdout: 'Ran.\n', stderr: '', exit: EXIT.done };
+      expect(await ran([`--${name}`, 'Plans'], tool)).toEqual(done);
+      expect(await ran(['-n', 'Plans'], tool)).toEqual(done);
+    },
+  );
 
   it('needs a command of the tool, with nothing else on the command line', async () => {
     expect((await ran([])).stderr).toMatch(/^notes needs a command\.\n\nnotes: Read and change/);
@@ -674,6 +710,16 @@ describe('the usage error of a command line, before its command runs', () => {
     'for a command with the schema of its input, %j names what the schema requires: %j',
     async (rawArgs, error) => {
       expect(await usageErrorOf(pinNote, rawArgs)).toBe(error);
+    },
+  );
+
+  it.each(inheritedOptionNames)(
+    'names a required option named %s that the command line does not give',
+    async (name) => {
+      for (const by of ['args', 'schema'] as const) {
+        expect(await usageErrorOf(needing(name, by), [])).toBe(`need needs -n, --${name}.`);
+        expect(await usageErrorOf(needing(name, by), ['-n', 'Plans'])).toBeUndefined();
+      }
     },
   );
 

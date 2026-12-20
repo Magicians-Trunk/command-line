@@ -33,6 +33,10 @@ const unchecked = (args: ArgsDef): ArgsDef =>
     ]),
   );
 
+/** The value that the command line gives `key`: only an own key of `parsed`, never an inherited one. */
+const givenValue = (parsed: Record<string, unknown>, key: string): unknown =>
+  Object.hasOwn(parsed, key) ? parsed[key] : undefined;
+
 /** Words as a list in a sentence, such as `a, b, or c`. */
 const listed = new Intl.ListFormat('en', { type: 'disjunction' });
 
@@ -45,14 +49,14 @@ const listed = new Intl.ListFormat('en', { type: 'disjunction' });
 export function wrongArguments({ name, rest }: CommandWords, args: ArgsDef) {
   const parsed: Record<string, unknown> = parseArgs([...rest], unchecked(args));
   const missing = Object.entries(args)
-    .filter(([key, arg]) => isRequired(arg) && parsed[key] === undefined)
+    .filter(([key, arg]) => isRequired(arg) && givenValue(parsed, key) === undefined)
     .map(([key]) => key);
   if (missing.length > 0) {
     const forms = missing.map((key) => written(key, args[key]!)).join(', ');
     return new UsageError(`${name} needs ${forms}.`, missing);
   }
   for (const [key, arg] of Object.entries(args)) {
-    const value = parsed[key];
+    const value = givenValue(parsed, key);
     if (arg.type !== 'enum' || typeof value !== 'string') {
       continue;
     }
@@ -81,7 +85,7 @@ const listedAll = new Intl.ListFormat('en', { type: 'conjunction' });
 export function missingInput({ name, rest }: CommandWords, args: ArgsDef, schema: z.ZodObject) {
   const parsed: Record<string, unknown> = parseArgs([...rest], unchecked(args));
   const missing = Object.keys(args).filter(
-    (key) => requires(schema, key) && parsed[key] === undefined,
+    (key) => requires(schema, key) && givenValue(parsed, key) === undefined,
   );
   if (missing.length === 0) {
     return undefined;

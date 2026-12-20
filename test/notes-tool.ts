@@ -20,6 +20,9 @@ export const reading = { notes: (note: string) => `Note ${note}` };
 /** Names that every JavaScript object inherits, so a lookup by name finds them unless it reads only its own. */
 export const inheritedNames = ['toString', 'constructor', '__proto__', 'hasOwnProperty'] as const;
 
+/** The names that every object inherits, but `__proto__`, whose value citty's parser drops. */
+export const inheritedOptionNames = inheritedNames.filter((name) => name !== '__proto__');
+
 const note = { type: 'positional', description: 'The name of the note.', required: true } as const;
 
 /** The made-up tool's own errors. */
