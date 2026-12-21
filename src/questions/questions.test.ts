@@ -1,5 +1,5 @@
-import { parseArgs } from 'citty';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { Asking } from './questions.ts';
 
 const readline = vi.hoisted(() => ({
   question: vi.fn<(question: string) => Promise<string>>(),
@@ -14,7 +14,7 @@ vi.mock('node:readline/promises', () => ({
   },
 }));
 
-const { askedYes, asksNoInput, goAhead, noInput, NoYesError, yes } = await import('./questions.ts');
+const { askedYes, goAhead, NoYesError } = await import('./questions.ts');
 
 /** The error Node's readline rejects a question with when Ctrl+D closes the input. */
 const ctrlD = () => Object.assign(new Error('Aborted with Ctrl+D'), { name: 'AbortError' });
@@ -45,18 +45,6 @@ describe('a yes or no question at the terminal', () => {
   });
 });
 
-describe('a command line with --no-input', () => {
-  it('turns off questions', () => {
-    expect(asksNoInput(['setup', '--no-input'])).toBe(true);
-    expect(asksNoInput(['setup', '--yes'])).toBe(false);
-  });
-
-  it('asks its questions when --no-input comes after --, where nothing is an option', () => {
-    expect(asksNoInput(['setup', '--', '--no-input'])).toBe(false);
-    expect(asksNoInput(['setup', '--no-input', '--', 'x'])).toBe(true);
-  });
-});
-
 /** Whether stdin and stderr are a terminal, as the test sets them. */
 const tty = { stdin: process.stdin.isTTY, stderr: process.stderr.isTTY };
 
@@ -66,30 +54,29 @@ function atTerminal(stdin: boolean, stderr = stdin) {
   process.stderr.isTTY = stderr;
 }
 
-/** Asks the question of a command that takes `--yes`, with `rawArgs` as the parser reads them. */
-const ahead = (rawArgs: string[]) =>
-  goAhead('Remove it?', { args: parseArgs(rawArgs, { ...noInput, ...yes }), rawArgs });
+/** Asks the question of a command with `input`. */
+const ahead = (input: Asking) => goAhead('Remove it?', input);
 
 describe('a yes or no question that a command must have a yes to', () => {
   afterEach(() => atTerminal(tty.stdin, tty.stderr));
 
   it('goes ahead with --yes, and asks nothing, also in a terminal', async () => {
     atTerminal(true);
-    await ahead(['--yes']);
+    await ahead({ yes: true });
     expect(readline.question).not.toHaveBeenCalled();
   });
 
   it('asks in a terminal, and goes ahead on a yes', async () => {
     atTerminal(true);
     readline.question.mockResolvedValue('y');
-    await ahead([]);
+    await ahead({});
     expect(readline.question).toHaveBeenCalledWith('Remove it? [y/N] ');
   });
 
   it('stops on a no, and says how to go ahead', async () => {
     atTerminal(true);
     readline.question.mockResolvedValue('n');
-    const stopped = ahead([]);
+    const stopped = ahead({});
     await expect(stopped).rejects.toBeInstanceOf(NoYesError);
     await expect(stopped).rejects.toThrow(
       'Nothing changed, because the answer was no. To go ahead, run the command again and answer yes, or give --yes.',
@@ -100,15 +87,15 @@ describe('a yes or no question that a command must have a yes to', () => {
     const told =
       'Nothing changed, because there is no terminal for the question. To go ahead, run the command again with --yes.';
     atTerminal(false, true);
-    await expect(ahead([])).rejects.toThrow(told);
+    await expect(ahead({})).rejects.toThrow(told);
     atTerminal(true, false);
-    await expect(ahead(['--no-yes'])).rejects.toThrow(told);
+    await expect(ahead({ yes: false, 'no-input': false })).rejects.toThrow(told);
     expect(readline.question).not.toHaveBeenCalled();
   });
 
   it('stops with no question with --no-input, also in a terminal', async () => {
     atTerminal(true);
-    await expect(ahead(['--no-input'])).rejects.toThrow(
+    await expect(ahead({ 'no-input': true })).rejects.toThrow(
       'Nothing changed, because --no-input turns off the question. To go ahead, run the command again with --yes.',
     );
     expect(readline.question).not.toHaveBeenCalled();

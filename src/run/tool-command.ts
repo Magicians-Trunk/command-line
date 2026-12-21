@@ -138,7 +138,9 @@ function named(tool: Tool, commands: Commands, above: string, ended: Ended): Sub
 
 /**
  * A tool's whole command line, as one command: the tool's own command, with the commands of its
- * help groups under it. A run of it keeps the exit code of its command in `ended`.
+ * help groups under it. A tool that has no commands and no `run` gets an empty list of commands, so
+ * a name in its command line is a wrong command. A run of it keeps the exit code of its command in
+ * `ended`.
  */
 export function commandKeeping(tool: Tool, ended: Ended): CommandDef {
   const { groups, name, description } = tool;
@@ -147,7 +149,7 @@ export function commandKeeping(tool: Tool, ended: Ended): CommandDef {
   return {
     ...command,
     meta: { name, description },
-    ...(groups.length > 0 && {
+    ...((groups.length > 0 || !run) && {
       subCommands: named(
         tool,
         Object.fromEntries(groups.flatMap(({ commands }) => Object.entries(commands))),

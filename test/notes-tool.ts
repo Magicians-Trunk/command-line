@@ -113,12 +113,12 @@ const addNoteArgs = {
 } satisfies ArgsDef;
 
 /** `add-note`: adds the note, and asks first to replace the note Old. The note Plans is locked. */
-async function addTheNote({ args, rawArgs }: CommandContext<typeof addNoteArgs>): Promise<void> {
+async function addTheNote({ args }: CommandContext<typeof addNoteArgs>): Promise<void> {
   if (args.note === 'Plans') {
     throw new LockedError('Plans is there already.');
   }
   if (args.note === 'Old') {
-    await goAhead('Replace the note Old?', { args, rawArgs });
+    await goAhead('Replace the note Old?', args);
   }
   steps.push(`add ${args.note} input ${String(args.input)} no-input ${String(args['no-input'])}`);
 }

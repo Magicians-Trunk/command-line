@@ -1,5 +1,4 @@
 import { createInterface } from 'node:readline/promises';
-import { argsBeforeEnd } from '../commands/commands.ts';
 
 /** The option that turns off every question, for a command that can ask one. */
 export const noInput = {
@@ -9,13 +8,6 @@ export const noInput = {
       'Do not ask a question, also in a terminal. If the command needs an answer, it fails at once and names the option to give.',
   },
 } as const;
-
-/**
- * Whether a command line turns off questions. The parser reads `--no-input` as `input: false`,
- * so the code reads the command line itself for it.
- */
-export const asksNoInput = (rawArgs: readonly string[]) =>
-  argsBeforeEnd(rawArgs).includes('--no-input');
 
 /**
  * The option that agrees to each yes or no question of a command, for a command that asks one. It
@@ -37,15 +29,15 @@ export class NoYesError extends Error {
   }
 }
 
-/** What a command that asks a yes or no question gives to it: its `--yes`, and its command line. */
+/** The input of a command that asks a yes or no question: its `--yes` and its `--no-input`. */
 export interface Asking {
-  args: Readonly<Record<string, unknown>>;
-  rawArgs: readonly string[];
+  yes?: boolean | undefined;
+  'no-input'?: boolean | undefined;
 }
 
 /** Why a command cannot ask its question, or none when it can. */
-function cannotAsk(rawArgs: readonly string[]): string | undefined {
-  if (asksNoInput(rawArgs)) {
+function cannotAsk(input: Asking): string | undefined {
+  if (input['no-input'] === true) {
     return '--no-input turns off the question';
   }
   if (!process.stdin.isTTY || !process.stderr.isTTY) {
@@ -60,11 +52,11 @@ function cannotAsk(rawArgs: readonly string[]): string | undefined {
  * no. On a no, it throws a {@link NoYesError}, which says that nothing changed and how to go ahead.
  * So the command calls it before it changes anything.
  */
-export async function goAhead(question: string, { args, rawArgs }: Asking): Promise<void> {
-  if (args.yes === true) {
+export async function goAhead(question: string, input: Asking): Promise<void> {
+  if (input.yes === true) {
     return;
   }
-  const why = cannotAsk(rawArgs);
+  const why = cannotAsk(input);
   if (why === undefined && (await askedYes(`${question} [y/N] `))) {
     return;
   }

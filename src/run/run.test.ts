@@ -196,6 +196,18 @@ describe('a wrong command line', () => {
     );
   });
 
+  it('names the wrong command of a tool that has no commands', async () => {
+    const bare: Tool = { name: 'bare', description: 'D.', groups: [], examples: {}, errors: [] };
+    expect(await ran(['nope'], bare)).toEqual({
+      stdout: '',
+      stderr: 'bare has no command nope.\nRun bare --help to see its commands.\n',
+      exit: EXIT.usage,
+    });
+    const { stderr, exit } = await ran([], bare);
+    expect(stderr).toMatch(/^bare needs a command\.\n\nbare: D\.\n/);
+    expect(exit).toBe(EXIT.usage);
+  });
+
   it.each(inheritedNames)('has no command named %s, also with --help', async (name) => {
     for (const rawArgs of [[name], [name, '--help']]) {
       expect(await ran(rawArgs)).toEqual({
@@ -505,6 +517,15 @@ describe('a tool that is one command', () => {
   it('never gives --no-input to an option named input', async () => {
     await ran(['Trips', '--no-input'], addNote);
     expect(steps).toContain('add Trips input true no-input true');
+  });
+
+  it('reads --no-input as an option only before --', async () => {
+    await ran(['--no-input', '--', 'Trips'], addNote);
+    await ran(['Plans2', '--', '--no-input'], addNote);
+    expect(steps.filter((step) => step.startsWith('add'))).toEqual([
+      'add Trips input true no-input true',
+      'add Plans2 input true no-input undefined',
+    ]);
   });
 
   it('agrees to its yes or no question with --yes, and asks nothing', async () => {

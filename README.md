@@ -7,12 +7,15 @@ github.com/unjs/citty
 Runs the command line of a tool whose commands are citty commands. It gives the tool its help, errors, exit codes and questions, by the [Command Line Interface Guidelines](https://clig.dev). It also holds the host guard, which keeps a run away from the host's trust. Use it in a package that has a command line. scriv-tools uses it.
 
 ## Install @magicians/command-line
+
 Install the package from npm. citty and zod are its peer dependencies, so your app installs them too:
+
 ```
 pnpm add @magicians/command-line citty zod
 ```
 
 ## Concepts
+
 This page uses these terms:
 
 * Tool - a program that has a command line, such as scriv-tools.
@@ -38,7 +41,9 @@ This page uses these terms:
 5. Set `process.exitCode` to the exit code that `runCommandLine` gives back.
 
 Each export of the package is a path of its own, such as `@magicians/command-line/run`. The [reference](https://magicianstrunk.org/command-line/reference/api) gives each export, from its TSDoc.
+
 The file `notes.ts` is a whole tool with one command:
+
 ```
 import { defineCommand } from '@magicians/command-line/commands';
 import { EXIT } from '@magicians/command-line/exit-codes';
@@ -74,9 +79,11 @@ const notes: Tool = {
 
 process.exitCode = await runCommandLine(notes, process.argv.slice(2));
 ```
+
 The command `node notes.ts read Plans` prints the note. The command `node notes.ts read Trips` stops with exit code 3, because the tool has no such note. The command `node notes.ts raed Plans` stops with exit code 2, and the error names the nearest command, `read`.
 
 ## Parts of a tool
+
 A `Tool` holds what the help and the errors say about the tool:
 
 * Name - the word that starts its command line. The help and the errors use it.
@@ -103,6 +110,7 @@ A `Tool` holds what the help and the errors say about the tool:
 * After `--` - nothing is an option. When `--` comes before the name of a command, the first word after it is the name.
 
 ## Refuse a value
+
 A command throws an error for a value that it cannot use:
 
 1. Throw a `UsageError`, from `@magicians/command-line/errors`.
@@ -116,11 +124,15 @@ Its exit code is 2, unless you give a different one.
 2. Before the command changes anything, give the question and the context of the command to `goAhead`.
 
 On a yes, `goAhead` returns, and the command goes on. On a no, it throws a `NoYesError`, and the command changes nothing. The command stops with exit code 1. The error says that nothing changed, and how to go ahead.
+
 `--yes` agrees, and nothing asks. `--yes` answers no question that takes a value. Without `--yes`, `goAhead` asks only when stdin and stderr are both a terminal. With `--no-input`, or with no terminal, the answer is no. A command that asks no yes or no question does not take `--yes`.
+
 `goAhead` asks with `askedYes`. It writes the question to stderr, and reads the answer from stdin. The answers `y` and `yes` agree, in small or capital letters. Each other answer is no, and so is Ctrl+D.
+
 `--no-input` never gives a value to an option named `input`.
 
 ## Guard the host
+
 A tool that runs host commands asks the host guard before each one, from `@magicians/command-line/host-guard`:
 
 1. To turn the guard on, call `guardHost` with a function that hears each action left alone.
@@ -138,28 +150,41 @@ A tool that runs host commands asks the host guard before each one, from `@magic
 * Other commands - a command that is not on the list has no stand-in, so the tool runs it.
 
 ## Develop @magicians/command-line
+
 Run each check in the package folder. To lint the code, run this command:
+
 ```
 vp run lint
 ```
+
 To check the types, run this command:
+
 ```
 vp run typecheck
 ```
+
 To run the tests, run this command. The tests run made-up tools on the package, and need 100% coverage.
+
 ```
 vp run test
 ```
+
 To build the package, run this command:
+
 ```
 vp run build
 ```
+
 The build writes the JavaScript and the types of each export into `dist`. A copy of the package that pnpm installs from Git builds `dist` when it installs.
+
 To find unused files, exports and dependencies, run this command:
+
 ```
 vp run knip
 ```
+
 To make the reference in the package, run `vp run docs:reference`. It writes the reference from the TSDoc of each export into `docs/reference/api`.
 
 ## License
+
 Apache-2.0. See [LICENSE](https://github.com/Magicians-Trunk/command-line/blob/main/LICENSE).
