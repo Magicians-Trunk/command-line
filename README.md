@@ -7,11 +7,10 @@ github.com/unjs/citty
 Runs the command line of a tool whose commands are citty commands. It gives the tool its help, errors, exit codes and questions, by the [Command Line Interface Guidelines](https://clig.dev). It also holds the host guard, which keeps a run away from the host's trust. Use it in a package that has a command line. scriv-tools uses it.
 
 ## Install @magicians/command-line
-The package is not on npm. Install it from its public Git repository, [Magicians-Trunk/command-line](https://github.com/Magicians-Trunk/command-line). citty and zod are its peer dependencies, so your app installs them too:
+Install the package from npm. citty and zod are its peer dependencies, so your app installs them too:
 ```
-pnpm add github:Magicians-Trunk/command-line citty zod
+pnpm add @magicians/command-line citty zod
 ```
-pnpm builds a package from a Git repository only when `allowBuilds` in `pnpm-workspace.yaml` names the package at its commit. pnpm stops, and prints the entry to add. Add the entry. Then run the command again.
 
 ## Concepts
 This page uses these terms:
