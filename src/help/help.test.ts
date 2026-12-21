@@ -1,13 +1,13 @@
 import { PassThrough } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
-import { defineCommand } from './commands.ts';
+import { defineCommand } from '../commands/commands.ts';
 import type { CommandDef } from 'citty';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { addNote, inheritedNames, notes, vault } from '../test/notes-tool.ts';
-import { resolve } from './commands.ts';
+import { addNote, inheritedNames, notes, vault } from '../../test/notes-tool.ts';
+import { resolve } from '../commands/commands.ts';
 import { helpText, toolHelp } from './help.ts';
-import { commandLine } from './run.ts';
-import type { Tool } from './tool.ts';
+import { commandLine } from '../run/run.ts';
+import type { Tool } from '../tool/tool.ts';
 
 /** The help of one of `notes`' commands, without colour, a line each. */
 const lines = async (command: CommandDef) =>

@@ -1,6 +1,6 @@
 import type { Resolvable } from 'citty';
-import type { Commands, ToolCommand } from './commands.ts';
-import type { ExitCode } from './exit-codes.ts';
+import type { Commands, ToolCommand } from '../commands/commands.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
 
 /** One example: what it does, then the command line that does it. */
 export type Example = readonly [about: string, line: string];

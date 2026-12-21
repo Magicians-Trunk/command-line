@@ -5,11 +5,11 @@
 import { parseArgs } from 'citty';
 import type { ArgsDef } from 'citty';
 import type { z } from 'zod';
-import { isRequired } from './command-args.ts';
-import { written } from './commands.ts';
-import { UsageError } from './errors.ts';
-import { requires } from './input.ts';
-import { nearest, ownValue } from './nearest.ts';
+import { isRequired } from '../commands/command-args.ts';
+import { written } from '../commands/commands.ts';
+import { UsageError } from '../errors/errors.ts';
+import { requires } from '../input/input.ts';
+import { nearest, ownValue } from '../nearest/nearest.ts';
 
 /** The command that a command line names, and the words after its name. */
 export interface CommandWords {

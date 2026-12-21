@@ -15,15 +15,15 @@ import {
   sealed,
   steps,
   vault,
-} from '../test/notes-tool.ts';
-import { defineCommand, lazyCommands } from './commands.ts';
-import type { Commands, ToolRun } from './commands.ts';
-import { EXIT } from './exit-codes.ts';
-import type { ExitCode } from './exit-codes.ts';
-import type { InputCommand } from './input.ts';
+} from '../../test/notes-tool.ts';
+import { defineCommand, lazyCommands } from '../commands/commands.ts';
+import type { Commands, ToolRun } from '../commands/commands.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
+import type { InputCommand } from '../input/input.ts';
 import { runCommandLine, usageErrorOf } from './run.ts';
 import { commandKeeping } from './tool-command.ts';
-import type { Tool, ToolError } from './tool.ts';
+import type { Tool, ToolError } from '../tool/tool.ts';
 
 const read = reading.notes;
 

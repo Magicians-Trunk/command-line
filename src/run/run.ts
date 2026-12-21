@@ -2,20 +2,20 @@
 import { runCommand } from 'citty';
 import type { ArgsDef, CommandDef } from 'citty';
 import { missingInput, wrongArguments } from './arguments.ts';
-import { argsOf } from './command-args.ts';
-import { argsBeforeEnd, resolve } from './commands.ts';
-import type { UsageError } from './errors.ts';
-import { EXIT } from './exit-codes.ts';
-import type { ExitCode } from './exit-codes.ts';
-import { helpText, hidesCommands, toolHelp } from './help.ts';
-import { inputOf } from './input.ts';
-import type { HelpStream } from './help.ts';
-import { nearest, ownValue } from './nearest.ts';
+import { argsOf } from '../commands/command-args.ts';
+import { argsBeforeEnd, resolve } from '../commands/commands.ts';
+import type { UsageError } from '../errors/errors.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
+import { helpText, hidesCommands, toolHelp } from '../help/help.ts';
+import { inputOf } from '../input/input.ts';
+import type { HelpStream } from '../help/help.ts';
+import { nearest, ownValue } from '../nearest/nearest.ts';
 import { unknownGroupOption, unknownOption } from './options.ts';
-import { tell, tellBug, tellJson, toldOf } from './told.ts';
+import { tell, tellBug, tellJson, toldOf } from '../errors/told.ts';
 import { asksJson, commandKeeping, ownErrors, OwnErrorsNotLoaded } from './tool-command.ts';
 import type { Ended } from './tool-command.ts';
-import type { Tool } from './tool.ts';
+import type { Tool } from '../tool/tool.ts';
 
 /**
  * A tool's whole command line, as one command: the tool's own command, with the commands of its

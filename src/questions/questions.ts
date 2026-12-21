@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline/promises';
-import { argsBeforeEnd } from './commands.ts';
+import { argsBeforeEnd } from '../commands/commands.ts';
 
 /** The option that turns off every question, for a command that can ask one. */
 export const noInput = {

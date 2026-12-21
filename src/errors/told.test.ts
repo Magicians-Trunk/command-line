@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { inheritedNames, LockedError, noteErrors, NoNoteError, notes } from '../test/notes-tool.ts';
+import {
+  inheritedNames,
+  LockedError,
+  noteErrors,
+  NoNoteError,
+  notes,
+} from '../../test/notes-tool.ts';
 import { UsageError } from './errors.ts';
-import { EXIT } from './exit-codes.ts';
-import type { ExitCode } from './exit-codes.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
 import { tell, tellBug, toldLine, toldOf } from './told.ts';
 import type { Told } from './told.ts';
 

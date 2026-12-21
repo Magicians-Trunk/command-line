@@ -1,6 +1,6 @@
 /** What the system cannot read or write: its sentence, and its exit code. */
-import { EXIT } from './exit-codes.ts';
-import type { ExitCode } from './exit-codes.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
 
 /** What the system cannot read or write, by the code that Node gives, as a sentence about the path. */
 const REFUSED: Record<string, (path: string) => string> = {

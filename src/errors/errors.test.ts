@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { exitOf } from './errors.ts';
-import { EXIT } from './exit-codes.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
 
 /** What the system cannot read or write, as Node throws it, with its code. */
 const refused = (code: string) =>

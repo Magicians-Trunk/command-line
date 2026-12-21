@@ -1,7 +1,7 @@
 /** The arguments and options of a command, as the help and the checks of a command line read them. */
 import type { ArgDef, ArgsDef, CommandDef } from 'citty';
 import { resolve, written } from './commands.ts';
-import { inputOf, requires } from './input.ts';
+import { inputOf, requires } from '../input/input.ts';
 
 /** The one name that an option cannot have: citty's parser drops the value of an option of this name. */
 const droppedName = '__proto__';

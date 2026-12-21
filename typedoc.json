@@ -3,15 +3,15 @@
   "name": "@magicians/command-line reference",
   // Each export of the package.
   "entryPoints": [
-    "src/commands.ts",
-    "src/errors.ts",
-    "src/exit-codes.ts",
-    "src/host-guard.ts",
-    "src/input.ts",
-    "src/json.ts",
-    "src/questions.ts",
-    "src/run.ts",
-    "src/tool.ts"
+    "src/commands/commands.ts",
+    "src/errors/errors.ts",
+    "src/exit-codes/exit-codes.ts",
+    "src/host-guard/host-guard.ts",
+    "src/input/input.ts",
+    "src/json/json.ts",
+    "src/questions/questions.ts",
+    "src/run/run.ts",
+    "src/tool/tool.ts"
   ],
   "exclude": ["**/*.test.ts"],
   "tsconfig": "tsconfig.build.json",

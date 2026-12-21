@@ -1,7 +1,7 @@
 import type { ArgsDef } from 'citty';
-import { argsBeforeEnd } from './commands.ts';
-import { UsageError } from './errors.ts';
-import { nearest } from './nearest.ts';
+import { argsBeforeEnd } from '../commands/commands.ts';
+import { UsageError } from '../errors/errors.ts';
+import { nearest } from '../nearest/nearest.ts';
 
 /** Every name the command line takes for an option: its key, kebab and camel case, and aliases. */
 export function optionNames(args: ArgsDef): { long: Set<string>; short: Set<string> } {

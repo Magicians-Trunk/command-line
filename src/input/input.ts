@@ -5,10 +5,10 @@
  */
 import type { ArgsDef, CommandDef } from 'citty';
 import { z } from 'zod';
-import { written } from './commands.ts';
-import type { Command } from './commands.ts';
-import { UsageError } from './errors.ts';
-import { nearest, ownValue } from './nearest.ts';
+import { written } from '../commands/commands.ts';
+import type { Command } from '../commands/commands.ts';
+import { UsageError } from '../errors/errors.ts';
+import { nearest, ownValue } from '../nearest/nearest.ts';
 
 /** A command with the schema of its whole input. */
 export type InputCommand<T extends ArgsDef = ArgsDef> = Command<T> & {

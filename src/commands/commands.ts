@@ -7,7 +7,7 @@ import type {
   Resolvable,
   SubCommandsDef,
 } from 'citty';
-import type { ExitCode } from './exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
 
 /** What a command's `run` gives back: its exit code, or nothing when it did all it was told. */
 export type CommandRun = ExitCode | void | Promise<ExitCode | void>;

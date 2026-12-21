@@ -1,12 +1,12 @@
-import { defineCommand } from '../src/commands.ts';
+import { defineCommand } from '../src/commands/commands.ts';
 import type { ArgsDef, CommandContext } from 'citty';
 import { z } from 'zod';
-import { EXIT } from '../src/exit-codes.ts';
-import { checkInput } from '../src/input.ts';
-import type { InputCommand } from '../src/input.ts';
-import { printJson } from '../src/json.ts';
-import { goAhead, noInput, yes } from '../src/questions.ts';
-import type { GroupedTool, OneCommandTool, ToolError } from '../src/tool.ts';
+import { EXIT } from '../src/exit-codes/exit-codes.ts';
+import { checkInput } from '../src/input/input.ts';
+import type { InputCommand } from '../src/input/input.ts';
+import { printJson } from '../src/json/json.ts';
+import { goAhead, noInput, yes } from '../src/questions/questions.ts';
+import type { GroupedTool, OneCommandTool, ToolError } from '../src/tool/tool.ts';
 
 /** An error of the tool's own, about the note that a command line names. */
 export class NoNoteError extends Error {}

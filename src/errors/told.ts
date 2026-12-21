@@ -1,13 +1,13 @@
 /** What a command line tells of an error on stderr. */
 import type { ArgsDef } from 'citty';
-import { formOf } from './command-args.ts';
-import { written } from './commands.ts';
+import { formOf } from '../commands/command-args.ts';
+import { written } from '../commands/commands.ts';
 import { exitOf, UsageError } from './errors.ts';
-import { EXIT } from './exit-codes.ts';
-import type { ExitCode } from './exit-codes.ts';
-import { ownValue } from './nearest.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
+import { ownValue } from '../nearest/nearest.ts';
 import { systemLine } from './system-errors.ts';
-import type { Tool, ToolError } from './tool.ts';
+import type { Tool, ToolError } from '../tool/tool.ts';
 
 /**
  * The line that tells an error, or none for a bug, which stops as its code threw it, with its stack

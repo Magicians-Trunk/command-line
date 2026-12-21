@@ -8,7 +8,7 @@ import type {
   ToolCommand,
   ToolMeta,
 } from './commands.ts';
-import type { InputCommand } from './input.ts';
+import type { InputCommand } from '../input/input.ts';
 
 describe('the parts of a command', () => {
   it('come as they are, from a promise, or from a function', async () => {

@@ -5,12 +5,12 @@
  */
 import { styleText } from 'node:util';
 import type { ArgDef, CommandDef, SubCommandsDef } from 'citty';
-import { argsOf, formOf, requiredOf } from './command-args.ts';
-import { resolve, written } from './commands.ts';
-import { EXIT_MEANINGS } from './exit-codes.ts';
-import type { ExitCode } from './exit-codes.ts';
-import { ownValue } from './nearest.ts';
-import type { Tool } from './tool.ts';
+import { argsOf, formOf, requiredOf } from '../commands/command-args.ts';
+import { resolve, written } from '../commands/commands.ts';
+import { EXIT_MEANINGS } from '../exit-codes/exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
+import { ownValue } from '../nearest/nearest.ts';
+import type { Tool } from '../tool/tool.ts';
 
 /** The width that the help wraps its text to. */
 const WIDTH = 80;

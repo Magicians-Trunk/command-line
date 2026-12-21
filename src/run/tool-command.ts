@@ -1,15 +1,15 @@
 /** A tool's whole command line as one citty command, whose run keeps its exit code. */
 import { parseArgs } from 'citty';
 import type { ArgsDef, CommandContext, CommandDef, SubCommandsDef } from 'citty';
-import { argsOf } from './command-args.ts';
-import { argsBeforeEnd, resolve, runOf } from './commands.ts';
-import type { Commands, ToolCommand, ToolRun } from './commands.ts';
-import { EXIT } from './exit-codes.ts';
-import type { ExitCode } from './exit-codes.ts';
+import { argsOf } from '../commands/command-args.ts';
+import { argsBeforeEnd, resolve, runOf } from '../commands/commands.ts';
+import type { Commands, ToolCommand, ToolRun } from '../commands/commands.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
+import type { ExitCode } from '../exit-codes/exit-codes.ts';
 import { unknownOption } from './options.ts';
-import { asksNoInput } from './questions.ts';
-import { tell, toldOf } from './told.ts';
-import type { Tool, ToolError } from './tool.ts';
+import { asksNoInput } from '../questions/questions.ts';
+import { tell, toldOf } from '../errors/told.ts';
+import type { Tool, ToolError } from '../tool/tool.ts';
 
 /** What citty runs for a command. */
 type CittyRun = NonNullable<CommandDef['run']>;

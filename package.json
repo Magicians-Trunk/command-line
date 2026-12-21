@@ -11,40 +11,40 @@
   "description": "What a citty command line needs to meet the Command Lines standard: help, exit codes, errors, nearest names and questions.",
   "exports": {
     "./commands": {
-      "types": "./dist/commands.d.ts",
-      "default": "./dist/commands.js"
+      "types": "./dist/commands/commands.d.ts",
+      "default": "./dist/commands/commands.js"
     },
     "./errors": {
-      "types": "./dist/errors.d.ts",
-      "default": "./dist/errors.js"
+      "types": "./dist/errors/errors.d.ts",
+      "default": "./dist/errors/errors.js"
     },
     "./exit-codes": {
-      "types": "./dist/exit-codes.d.ts",
-      "default": "./dist/exit-codes.js"
+      "types": "./dist/exit-codes/exit-codes.d.ts",
+      "default": "./dist/exit-codes/exit-codes.js"
     },
     "./host-guard": {
-      "types": "./dist/host-guard.d.ts",
-      "default": "./dist/host-guard.js"
+      "types": "./dist/host-guard/host-guard.d.ts",
+      "default": "./dist/host-guard/host-guard.js"
     },
     "./input": {
-      "types": "./dist/input.d.ts",
-      "default": "./dist/input.js"
+      "types": "./dist/input/input.d.ts",
+      "default": "./dist/input/input.js"
     },
     "./json": {
-      "types": "./dist/json.d.ts",
-      "default": "./dist/json.js"
+      "types": "./dist/json/json.d.ts",
+      "default": "./dist/json/json.js"
     },
     "./questions": {
-      "types": "./dist/questions.d.ts",
-      "default": "./dist/questions.js"
+      "types": "./dist/questions/questions.d.ts",
+      "default": "./dist/questions/questions.js"
     },
     "./run": {
-      "types": "./dist/run.d.ts",
-      "default": "./dist/run.js"
+      "types": "./dist/run/run.d.ts",
+      "default": "./dist/run/run.js"
     },
     "./tool": {
-      "types": "./dist/tool.d.ts",
-      "default": "./dist/tool.js"
+      "types": "./dist/tool/tool.d.ts",
+      "default": "./dist/tool/tool.js"
     }
   },
   "files": [
@@ -55,40 +55,40 @@
   "publishConfig": {
     "exports": {
       "./commands": {
-        "types": "./dist/commands.d.ts",
-        "default": "./dist/commands.js"
+        "types": "./dist/commands/commands.d.ts",
+        "default": "./dist/commands/commands.js"
       },
       "./errors": {
-        "types": "./dist/errors.d.ts",
-        "default": "./dist/errors.js"
+        "types": "./dist/errors/errors.d.ts",
+        "default": "./dist/errors/errors.js"
       },
       "./exit-codes": {
-        "types": "./dist/exit-codes.d.ts",
-        "default": "./dist/exit-codes.js"
+        "types": "./dist/exit-codes/exit-codes.d.ts",
+        "default": "./dist/exit-codes/exit-codes.js"
       },
       "./host-guard": {
-        "types": "./dist/host-guard.d.ts",
-        "default": "./dist/host-guard.js"
+        "types": "./dist/host-guard/host-guard.d.ts",
+        "default": "./dist/host-guard/host-guard.js"
       },
       "./input": {
-        "types": "./dist/input.d.ts",
-        "default": "./dist/input.js"
+        "types": "./dist/input/input.d.ts",
+        "default": "./dist/input/input.js"
       },
       "./json": {
-        "types": "./dist/json.d.ts",
-        "default": "./dist/json.js"
+        "types": "./dist/json/json.d.ts",
+        "default": "./dist/json/json.js"
       },
       "./questions": {
-        "types": "./dist/questions.d.ts",
-        "default": "./dist/questions.js"
+        "types": "./dist/questions/questions.d.ts",
+        "default": "./dist/questions/questions.js"
       },
       "./run": {
-        "types": "./dist/run.d.ts",
-        "default": "./dist/run.js"
+        "types": "./dist/run/run.d.ts",
+        "default": "./dist/run/run.js"
       },
       "./tool": {
-        "types": "./dist/tool.d.ts",
-        "default": "./dist/tool.js"
+        "types": "./dist/tool/tool.d.ts",
+        "default": "./dist/tool/tool.js"
       }
     }
   },

@@ -1,14 +1,14 @@
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { inheritedOptionNames, pinNote, pins } from '../test/notes-tool.ts';
-import { defineCommand } from './commands.ts';
-import { EXIT } from './exit-codes.ts';
-import { toolHelp } from './help.ts';
+import { inheritedOptionNames, pinNote, pins } from '../../test/notes-tool.ts';
+import { defineCommand } from '../commands/commands.ts';
+import { EXIT } from '../exit-codes/exit-codes.ts';
+import { toolHelp } from '../help/help.ts';
 import { listed } from './input.ts';
 import type { InputCommand } from './input.ts';
-import { runCommandLine } from './run.ts';
-import type { Tool } from './tool.ts';
+import { runCommandLine } from '../run/run.ts';
+import type { Tool } from '../tool/tool.ts';
 
 afterEach(() => {
   pins.length = 0;

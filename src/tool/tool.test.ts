@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vite-plus/test';
-import type { Commands } from './commands.ts';
+import type { Commands } from '../commands/commands.ts';
 import type { HelpGroup, Tool, ToolAbout } from './tool.ts';
 
 /** A command of a tool's own that runs. */
