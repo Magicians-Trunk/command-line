@@ -39,3 +39,12 @@ export function nearest(given: string, names: readonly string[]): string | undef
     .toSorted((a, b) => a.far - b.far);
   return near[0]?.name;
 }
+
+/**
+ * The sentence that names the one of `names` nearest to `given`, to go after what is wrong, or
+ * nothing when none is near. `kind` is what the names are, such as `option`.
+ */
+export function nearestSentence(kind: string, given: string, names: readonly string[]): string {
+  const near = nearest(given, names);
+  return near === undefined ? '' : ` The nearest ${kind} is ${near}.`;
+}

@@ -27,31 +27,45 @@ function toldBy(telling: () => ExitCode) {
 }
 
 /** What the system cannot read or write, as Node throws it: with its code, and the path when it is about one. */
-const refused = (code: string, file?: string) =>
-  Object.assign(new Error(`${code}: as Node says it`), { code, syscall: 'open', path: file });
+const refused = (code: string, file?: string, syscall = 'open') =>
+  Object.assign(new Error(`${code}: as Node says it`), { code, syscall, path: file });
 
 describe('the line that tells an error', () => {
   it('is its message, for what the tool refuses', () => {
-    expect(toldLine(new NoNoteError('No.'))).toBe('No.');
+    expect(toldLine(new NoNoteError('No.'), [])).toBe('No.');
   });
 
   it('is the path and what is wrong with it, for what the system cannot read or write', () => {
-    expect(toldLine(refused('ENOENT', '/a'))).toBe('There is no file or folder at /a.');
-    expect(toldLine(refused('EEXIST', '/a'))).toBe('There is already a file or folder at /a.');
-    expect(toldLine(refused('ENOTDIR', '/a'))).toBe('/a is not a folder.');
-    expect(toldLine(refused('EISDIR', '/a'))).toBe('/a is a folder, not a file.');
-    expect(toldLine(refused('EACCES', '/a'))).toBe('You do not have permission to use /a.');
-    expect(toldLine(refused('EPERM', '/a'))).toBe('You do not have permission to use /a.');
-    expect(toldLine(refused('EXDEV', '/a'))).toBe('EXDEV: as Node says it');
-    expect(toldLine(refused('ENOENT'))).toBe('ENOENT: as Node says it');
+    expect(toldLine(refused('ENOENT', '/a'), [])).toBe('There is no file or folder at /a.');
+    expect(toldLine(refused('EEXIST', '/a'), [])).toBe('There is already a file or folder at /a.');
+    expect(toldLine(refused('ENOTDIR', '/a'), [])).toBe('/a is not a folder.');
+    expect(toldLine(refused('EISDIR', '/a'), [])).toBe('/a is a folder, not a file.');
+    expect(toldLine(refused('EACCES', '/a'), [])).toBe('You do not have permission to use /a.');
+    expect(toldLine(refused('EPERM', '/a'), [])).toBe('You do not have permission to use /a.');
+    expect(toldLine(refused('EXDEV', '/a'), [])).toBe('EXDEV: as Node says it');
+    expect(toldLine(refused('ENOENT'), [])).toBe('ENOENT: as Node says it');
   });
+
+  it.each(['spawn', 'spawnSync'])(
+    'is the program that is not there, for what %s cannot start',
+    (start) => {
+      const line = (program: string) =>
+        toldLine(refused('ENOENT', program, `${start} ${program}`), []);
+      expect(line('pandoc')).toBe('The program pandoc is not installed or not on the PATH.');
+      expect(line('/opt/bin/pandoc')).toBe('There is no file or folder at /opt/bin/pandoc.');
+      expect(line('bin\\pandoc.exe')).toBe('There is no file or folder at bin\\pandoc.exe.');
+      expect(toldLine(refused('EACCES', 'pandoc', `${start} pandoc`), [])).toBe(
+        'You do not have permission to use pandoc.',
+      );
+    },
+  );
 
   it('is none for a bug, which keeps its stack trace', () => {
     for (const bug of [new TypeError('x'), new RangeError('x'), new ReferenceError('x')]) {
-      expect(toldLine(bug)).toBeUndefined();
+      expect(toldLine(bug, [])).toBeUndefined();
     }
-    expect(toldLine(new SyntaxError('x'))).toBeUndefined();
-    expect(toldLine('thrown as text')).toBeUndefined();
+    expect(toldLine(new SyntaxError('x'), [])).toBeUndefined();
+    expect(toldLine('thrown as text', [])).toBeUndefined();
   });
 });
 
@@ -96,6 +110,36 @@ describe('what to tell of an error', () => {
       message: 'Locked.',
       forms: [],
     });
+  });
+
+  it('is one of the tool’s own errors also when its class extends a built-in bug class', () => {
+    class WrongTagError extends TypeError {}
+    const own = [{ type: WrongTagError, exit: EXIT.usage }];
+    expect(toldOf(new WrongTagError('Wrong tag.'), args, own)).toEqual({
+      exit: EXIT.usage,
+      message: 'Wrong tag.',
+      forms: [],
+    });
+    expect(toldOf(new TypeError('x'), args, own)).toBeUndefined();
+  });
+
+  it.each([
+    ['Error', Error],
+    ['TypeError', TypeError],
+  ])('is none for a bug when the tool lists %s itself', (_, type) => {
+    const own = [{ type, exit: EXIT.conflict }];
+    expect(toldLine(new TypeError('x'), own)).toBeUndefined();
+    expect(toldOf(new TypeError('x'), args, own)).toBeUndefined();
+  });
+
+  it('has the exit code of the listed class that extends a bug class, not of Error before it', () => {
+    class WrongTagError extends TypeError {}
+    const own = [
+      { type: Error, exit: EXIT.conflict },
+      { type: WrongTagError, exit: EXIT.usage },
+    ];
+    expect(toldOf(new WrongTagError('Wrong tag.'), args, own)?.exit).toBe(EXIT.usage);
+    expect(toldOf(new Error('No.'), args, own)?.exit).toBe(EXIT.conflict);
   });
 
   it('is any other error with its line and its exit code, and none for a bug', () => {

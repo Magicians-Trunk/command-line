@@ -1,7 +1,7 @@
 import type { ArgsDef } from 'citty';
 import { argsBeforeEnd } from '../commands/commands.ts';
 import { UsageError } from '../errors/errors.ts';
-import { nearest } from '../nearest/nearest.ts';
+import { nearestSentence } from '../nearest/nearest.ts';
 
 /** Every name the command line takes for an option: its key, kebab and camel case, and aliases. */
 export function optionNames(args: ArgsDef): { long: Set<string>; short: Set<string> } {
@@ -45,12 +45,14 @@ function notTaken(arg: string, { long, short }: ReturnType<typeof optionNames>) 
 const PLAIN_OPTION = /^(?:--[a-zA-Z][a-zA-Z0-9-]*|-[a-zA-Z])$/;
 
 /**
- * What to say when `command` has no option `word`, and no option is near it. For a word that is
- * not the plain name of an option, such as `-zebra` or `--5`, it says how to give it as a value.
+ * What to say when `command` has no option `word`: the nearest of its `options`, when one is near.
+ * With none near, for a word that is not the plain name of an option, such as `-zebra` or `--5`, it
+ * says how to give it as a value.
  */
-function noOptionNear(command: string, word: string): string {
-  const told = `${command} has no option ${word}.`;
-  if (PLAIN_OPTION.test(word)) {
+function noOption(command: string, word: string, options: readonly string[]): string {
+  const near = nearestSentence('option', word, options);
+  const told = `${command} has no option ${word}.${near}`;
+  if (near !== '' || PLAIN_OPTION.test(word)) {
     return told;
   }
   return `${told} If ${word} is the value of an option, write it after an equals sign, such as --option=${word}.`;
@@ -73,13 +75,11 @@ export function unknownGroupOption(
   if (unknown === undefined) {
     return undefined;
   }
-  const near = nearest(
+  return noOption(
+    command,
     unknown,
     options.map((each) => `--${each}`),
   );
-  return near
-    ? `${command} has no option ${unknown}. The nearest option is ${near}.`
-    : noOptionNear(command, unknown);
 }
 
 /**
@@ -97,13 +97,7 @@ export function unknownOption(command: string, rawArgs: readonly string[], args:
     const options = Object.entries(args)
       .filter(([, def]) => def.type !== 'positional')
       .map(([key]) => `--${key}`);
-    const near = nearest(unknown, options);
-    return new UsageError(
-      near
-        ? `${command} has no option ${unknown}. The nearest option is ${near}.`
-        : noOptionNear(command, unknown),
-      [],
-    );
+    return new UsageError(noOption(command, unknown, options), []);
   }
   return undefined;
 }
