@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import type { Asking } from './questions.ts';
+import type { Answers, Asking, Choices } from './questions.ts';
 
 const readline = vi.hoisted(() => ({
   question: vi.fn<(question: string) => Promise<string>>(),
@@ -14,7 +14,7 @@ vi.mock('node:readline/promises', () => ({
   },
 }));
 
-const { askedYes, goAhead, NoYesError } = await import('./questions.ts');
+const { askedChoice, askedYes, goAhead, NoYesError } = await import('./questions.ts');
 
 /** The error Node's readline rejects a question with when Ctrl+D closes the input. */
 const ctrlD = () => Object.assign(new Error('Aborted with Ctrl+D'), { name: 'AbortError' });
@@ -99,5 +99,60 @@ describe('a yes or no question that a command must have a yes to', () => {
       'Nothing changed, because --no-input turns off the question. To go ahead, run the command again with --yes.',
     );
     expect(readline.question).not.toHaveBeenCalled();
+  });
+});
+
+/** The fixes of a made-up tool's question, with the one that changes nothing last. */
+const FIXES: Choices = ['Rename it', 'Replace it', 'Leave it'];
+
+/** Answers that give these lines in turn, then none, as Ctrl+D does, and record each question. */
+function answering(...lines: string[]): Answers & { asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    next: async (question) => {
+      asked.push(question);
+      return lines.shift();
+    },
+    close: () => undefined,
+  };
+}
+
+/** Asks the made-up tool's question of a choice with `answers` and `input`. */
+const choice = (answers: Answers, input: { 'no-input'?: boolean } = {}) =>
+  askedChoice('Which fix?', FIXES, input, answers);
+
+describe('a question of a choice', () => {
+  afterEach(() => atTerminal(tty.stdin, tty.stderr));
+
+  it('lists each option by its number, and gives the place of the one picked', async () => {
+    atTerminal(true);
+    const answers = answering(' 2 ');
+    expect(await choice(answers)).toBe(1);
+    expect(answers.asked).toEqual([
+      'Which fix?\n  1. Rename it\n  2. Replace it\n  3. Leave it\n[1-3] ',
+    ]);
+  });
+
+  it('asks again where the answer names no option', async () => {
+    atTerminal(true);
+    const answers = answering('4', 'one', '1.5', '1');
+    expect(await choice(answers)).toBe(0);
+    expect(answers.asked).toHaveLength(4);
+  });
+
+  it('picks the last option on an empty answer, and on Ctrl+D', async () => {
+    atTerminal(true);
+    expect(await choice(answering(''))).toBe(2);
+    expect(await choice(answering())).toBe(2);
+  });
+
+  it('asks nothing, and picks the last option, with --no-input or with no terminal', async () => {
+    atTerminal(true);
+    const answers = answering('1');
+    expect(await choice(answers, { 'no-input': true })).toBe(2);
+    atTerminal(false);
+    expect(await choice(answers)).toBe(2);
+    expect(answers.asked).toEqual([]);
   });
 });

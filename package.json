@@ -34,6 +34,10 @@
       "types": "./dist/json/json.d.ts",
       "default": "./dist/json/json.js"
     },
+    "./link": {
+      "types": "./dist/link/link.d.ts",
+      "default": "./dist/link/link.js"
+    },
     "./questions": {
       "types": "./dist/questions/questions.d.ts",
       "default": "./dist/questions/questions.js"
@@ -45,6 +49,10 @@
     "./tool": {
       "types": "./dist/tool/tool.d.ts",
       "default": "./dist/tool/tool.js"
+    },
+    "./version": {
+      "types": "./dist/version/version.d.ts",
+      "default": "./dist/version/version.js"
     }
   },
   "files": [
@@ -78,6 +86,10 @@
         "types": "./dist/json/json.d.ts",
         "default": "./dist/json/json.js"
       },
+      "./link": {
+        "types": "./dist/link/link.d.ts",
+        "default": "./dist/link/link.js"
+      },
       "./questions": {
         "types": "./dist/questions/questions.d.ts",
         "default": "./dist/questions/questions.js"
@@ -89,6 +101,10 @@
       "./tool": {
         "types": "./dist/tool/tool.d.ts",
         "default": "./dist/tool/tool.js"
+      },
+      "./version": {
+        "types": "./dist/version/version.d.ts",
+        "default": "./dist/version/version.js"
       }
     }
   },
@@ -97,7 +113,8 @@
     "format": "vp fmt",
     "prepack": "vp run build",
     "slop:check": "aislop ci",
-    "knip": "knip --tsConfig tsconfig.build.json"
+    "knip": "knip --tsConfig tsconfig.build.json",
+    "live:check": "vp test run --config vitest.live.config.ts"
   },
   "peerDependencies": {
     "citty": "^0.2.2",
@@ -105,6 +122,7 @@
   },
   "devDependencies": {
     "@magicians/config": "0.2.0",
+    "@magicians/filesystem": "0.2.0",
     "@types/node": "24.19.1",
     "@vitest/coverage-v8": "5.1.2",
     "aislop": "0.24.0",

@@ -9,9 +9,11 @@
     "src/host-guard/host-guard.ts",
     "src/input/input.ts",
     "src/json/json.ts",
+    "src/link/link.ts",
     "src/questions/questions.ts",
     "src/run/run.ts",
-    "src/tool/tool.ts"
+    "src/tool/tool.ts",
+    "src/version/version.ts"
   ],
   "exclude": ["**/*.test.ts"],
   "tsconfig": "tsconfig.build.json",

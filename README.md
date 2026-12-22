@@ -127,9 +127,19 @@ On a yes, `goAhead` returns, and the command goes on. On a no, it throws a `NoYe
 
 `--yes` agrees, and nothing asks. `--yes` answers no question that takes a value. Without `--yes`, `goAhead` asks only when stdin and stderr are both a terminal. With `--no-input`, or with no terminal, the answer is no. A command that asks no yes or no question does not take `--yes`.
 
-`goAhead` asks with `askedYes`. It writes the question to stderr, and reads the answer from stdin. The answers `y` and `yes` agree, in small or capital letters. Each other answer is no, and so is Ctrl+D.
+`goAhead` asks with `askedYes`. It writes the question to stderr, and reads the answer from stdin. The answers `y` and `yes` agree, in small or capital letters. Each other answer is no, and so are Ctrl+D and Ctrl+C.
 
 `--no-input` never gives a value to an option named `input`.
+
+To ask the person to pick one of a few options:
+
+1. Before the first question, make the answers of the command run with `terminalAnswers`.
+2. Give the question, two options or more, the input of the command and the answers to `askedChoice`. Put the option that changes nothing last, such as "Leave it".
+3. After the last question, close the answers.
+
+`askedChoice` returns the place of the option that the person picked, from 0. The answers read the lines of stdin through one reader for the whole run, so an answer that the person types ahead waits for its question. The reader opens at the first question, so a run that asks nothing reads nothing.
+
+`askedChoice` writes the question to stderr, with each option after its number, from 1, and reads the number from stdin. An answer that names no option asks again. An empty answer, and Ctrl+D, pick the last option. Ctrl+C picks no option. It throws a `StoppedError`, which stops the command with exit code 1. The error says that nothing changed, so ask each question before the command changes anything. With `--no-input`, or with no terminal, it asks nothing, and picks the last option. `--yes` picks no option.
 
 ## Guard the host
 
@@ -148,6 +158,25 @@ A tool that runs host commands asks the host guard before each one, from `@magic
 * Shells - the guard reads the script that a shell gets as text, such as `sh -c 'security list'`, `cmd /c 'certutil -store'` and `env -S 'security list'`. It refuses the shell when one of the script's commands is on the list. It refuses each script that it cannot read as a plain list of commands, such as one with a variable or a redirection. It also refuses a shell that takes its script from a file or from stdin.
 * PowerShell - a PowerShell command line passes only when its script runs nothing but five read-only commands for ports and processes. Its `ForEach-Object` takes only blocks, since `ForEach-Object Kill` calls a method. The guard refuses each other script, and each script that it cannot read as a plain list of commands.
 * Other commands - a command that is not on the list has no stand-in, so the tool runs it.
+
+## Link a tool on the PATH
+
+A tool takes a `link` command from `@magicians/command-line/link`, so that a shell runs the tool by its name:
+
+1. Give `linkCommandParts` the name of the tool. It gives back the command's help, its arguments and options, the schema of its input, and its run.
+2. Define the command with `defineCommand`, from those parts. Its `run` checks the input with `checkInput`, and gives the checked input to the run of the parts.
+3. Put the command in a help group of the tool.
+
+`link` puts a link to the file of the command line that runs in a bin folder, under the name of the tool. The file can be in a release or in an installed package. The default folder is `.local/bin` in the home folder, and `--dir` names another. The command shows the link and its target, then asks with `goAhead`. It replaces a different file or link only with `--force`, and never a folder. When the folder is not on the PATH, it gives the line to add for zsh, bash, fish or another shell. `--remove` removes the link when it points at the tool, and with `--force` removes a different file or link.
+
+## Print the version of a release
+
+`tellVersionOf`, from `@magicians/command-line/version`, prints the version of a tool, for the tool's `tellVersion`:
+
+1. Give it the name of the tool.
+2. Give it the folder of the module that calls it, `import.meta.dirname`.
+
+A release keeps the file `<tool>.release.json` beside its bundled command line (see: @magicians/config, Release a command line). The function prints the version and the commit that the release came from, such as `1.2.3 (abc1234)`. Outside a release, it prints the version of the package named after the tool. A command line in neither says so on stderr, and its exit code is 1.
 
 ## Develop @magicians/command-line
 
