@@ -11,17 +11,24 @@ const bareWord = /[A-Za-z0-9_.,:\\/+-]+/y;
 const variable = /\$[A-Za-z_][A-Za-z0-9_]*/y;
 /** A property of a value, such as `.OwningProcess`. */
 const property = /\.[A-Za-z_][A-Za-z0-9_]*/y;
-/** A string in single quotes, which PowerShell never expands. */
-const singleQuoted = /'(?:[^']|'')*'/y;
+/**
+ * A string in single quotes, which PowerShell never expands. A curly single quote closes it too, so
+ * a string with one is not read.
+ */
+const singleQuoted = /'(?:[^'\u2018-\u201B]|'')*'/y;
+/** What a string in double quotes can't hold: an escape, or a curly double quote, which closes it. */
+const unreadableInDoubleQuotes = /[`\u201C-\u201E]/;
 /** The blanks between the parts of one command. */
-const blanks = /[ \t\r]*/y;
-/** What goes between two statements. */
-const separators = /[\s;]*/y;
+const blanks = /[ \t]*/y;
+/** What goes between two statements. PowerShell takes a carriage return on its own as a new line. */
+const separators = /[ \t\r\n;]*/y;
+/** The parameters of `ForEach-Object` that take a block. */
+const blockParameter = /-(?:Begin|Process|End)(?![A-Za-z0-9])/iy;
 
 /** What ends one part of a command: a blank, the next command in its pipeline, or its statement. */
 const partEnds = new Set([' ', '\t', '\r', '|', ';', '\n', ')', '}']);
 /** What ends one statement. */
-const statementEnds = new Set([';', '\n']);
+const statementEnds = new Set([';', '\r', '\n']);
 
 /** A script that this reader can't read as a plain list of commands. */
 class Unreadable extends Error {}
@@ -88,7 +95,7 @@ class ScriptReader {
   private doubleQuoted(): void {
     this.at += 1;
     for (let next = this.script[this.at]; next !== '"'; next = this.script[this.at]) {
-      if (next === undefined || next === '`') {
+      if (next === undefined || unreadableInDoubleQuotes.test(next)) {
         throw new Unreadable();
       }
       if (this.script.startsWith('$(', this.at)) {
@@ -122,6 +129,28 @@ class ScriptReader {
     return true;
   }
 
+  /**
+   * One argument of `ForEach-Object`: a block, or the parameter before it. Any other word can name a
+   * method, which PowerShell calls on each object, such as `ForEach-Object Kill`.
+   */
+  private block(): void {
+    if (this.read(blockParameter) !== undefined) {
+      this.partEnded();
+    } else if (this.script[this.at] !== '{' || !this.value() || this.script[this.at - 1] !== '}') {
+      throw new Unreadable();
+    }
+  }
+
+  /** One argument of any other command: a value, a parameter or a bare word. */
+  private argument(): void {
+    if (!this.value()) {
+      if (this.read(parameter) === undefined && this.read(bareWord) === undefined) {
+        throw new Unreadable();
+      }
+      this.partEnded();
+    }
+  }
+
   /** One command and its arguments, or a value on its own. */
   private oneCommand(): void {
     if (this.value()) {
@@ -132,6 +161,7 @@ class ScriptReader {
       throw new Unreadable();
     }
     this.names.push(name);
+    const takesBlocks = name.toLowerCase() === 'foreach-object';
     this.partEnded();
     this.read(blanks);
     for (
@@ -139,11 +169,10 @@ class ScriptReader {
       next !== undefined && !partEnds.has(next);
       next = this.script[this.at]
     ) {
-      if (!this.value()) {
-        if (this.read(parameter) === undefined && this.read(bareWord) === undefined) {
-          throw new Unreadable();
-        }
-        this.partEnded();
+      if (takesBlocks) {
+        this.block();
+      } else {
+        this.argument();
       }
       this.read(blanks);
     }
@@ -155,7 +184,8 @@ class ScriptReader {
  * nothing when the script is more than a plain list of commands. A plain script has commands,
  * pipelines, parameters, words, quoted strings, variables and their properties, and blocks and
  * parentheses that hold more of the same. It has no types, static members, method calls,
- * assignments, redirections, call operators, escapes or comments.
+ * assignments, redirections, call operators, escapes, comments or curly quotes, and its
+ * `ForEach-Object` takes only blocks.
  */
 export function powershellCommands(args: string[]): string[] | undefined {
   const command = args.findIndex((arg) => !plainSwitches.has(arg.toLowerCase()));

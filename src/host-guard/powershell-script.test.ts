@@ -44,6 +44,34 @@ describe('powershellCommands', () => {
   });
 
   it.each([
+    ['Get-Process\rcmdkey /list', ['Get-Process', 'cmdkey']],
+    ['Get-Process -Id 4 \r\n cmdkey /list', ['Get-Process', 'cmdkey']],
+    [
+      'Get-Process |ForEach-Object -Process { cmdkey }',
+      ['Get-Process', 'ForEach-Object', 'cmdkey'],
+    ],
+    ['ForEach-Object -begin { $x } -END { cmdkey }', ['ForEach-Object', 'cmdkey']],
+  ])('reads each command of %j', (script, names) => {
+    expect(commandsOf(script)).toEqual(names);
+  });
+
+  it.each([
+    ['a method by its name', 'Get-Process -Id 4 | ForEach-Object Kill'],
+    ['a method after -MemberName', 'Get-Process -Id 4 | foreach-object -MemberName Kill'],
+    ['a method in a string', "Get-Process -Id 4 | ForEach-Object 'Kill'"],
+    ['a method in a variable', 'Get-Process -Id 4 | ForEach-Object $_'],
+    ['a method after a block', 'Get-Process -Id 4 | ForEach-Object { $_ } Kill'],
+    ['a property of a block', 'Get-Process -Id 4 | ForEach-Object { $_ }.Kill'],
+    [
+      'a curly quote that closes a double-quoted string',
+      'Get-Process "a\u201D; cmdkey /list; \u201Cb"',
+    ],
+    ['a low curly quote in a double-quoted string', 'Get-Process "a\u201E; cmdkey /list; \u201Eb"'],
+    [
+      'a curly quote that closes a single-quoted string',
+      "Get-Process 'a\u2019; cmdkey /list; \u2018b'",
+    ],
+    ['a low curly quote in a single-quoted string', "Get-Process 'a\u201A; cmdkey /list; \u201Ab'"],
     ['a call operator', "& ('cmd' + 'key') /list"],
     ['a type and a static member', "[Environment]::SetEnvironmentVariable('Path', 'x', 'User')"],
     ['an assignment', "$k = 'cmd' + 'key'"],

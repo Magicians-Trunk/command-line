@@ -131,7 +131,7 @@ A tool that runs host commands asks the host guard before each one, from `@magic
 * Names - the guard reads the name of a command in any case, from its whole path, with or without `.exe`, such as `PowerShell.exe`.
 * Wrappers - the guard looks through a wrapper to the command that it runs, such as `security` in `env security`. It answers the command as it answers that command on its own. It skips the wrapper's own options, assignments and operands, so `env kubectl get security` has no stand-in. The guard refuses a wrapper with an option that it does not know.
 * Shells - the guard reads the script that a shell gets as text, such as `sh -c 'security list'`, `cmd /c 'certutil -store'` and `env -S 'security list'`. It refuses the shell when one of the script's commands is on the list. It refuses each script that it cannot read as a plain list of commands, such as one with a variable or a redirection. It also refuses a shell that takes its script from a file or from stdin.
-* PowerShell - a PowerShell command line passes only when its script runs nothing but five read-only commands for ports and processes. The guard refuses each other script, and each script that it cannot read as a plain list of commands.
+* PowerShell - a PowerShell command line passes only when its script runs nothing but five read-only commands for ports and processes. Its `ForEach-Object` takes only blocks, since `ForEach-Object Kill` calls a method. The guard refuses each other script, and each script that it cannot read as a plain list of commands.
 * Other commands - a command that is not on the list has no stand-in, so the tool runs it.
 
 ## Develop @magicians/command-line
