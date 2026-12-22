@@ -1,6 +1,8 @@
 import { nameOf } from './name-of.ts';
-import { plainCommands } from './plain-script.ts';
-import { unixGrammar } from './unix-shell.ts';
+import { plainCommands, unquoted } from './plain-script.ts';
+import { powershellNames } from './powershell-script.ts';
+import { unixGrammar, unixShells } from './unix-shell.ts';
+import { windowsShell } from './windows-shell.ts';
 
 /** The options of a wrapper, as macOS and GNU document them, and what it takes before its command. */
 interface Wrapper {
@@ -16,6 +18,10 @@ interface Wrapper {
   longValues?: string[];
   /** Options that are no letters and no long names, such as `-arm64`. */
   others?: RegExp;
+  /** An option of that kind that takes the next word, such as `-arch arm64`. */
+  otherValue?: string;
+  /** The option that puts words from stdin in place of a word of the command, such as `xargs -I`. */
+  replaces?: RegExp;
   /** The option whose value holds more words of the wrapper's own command line, such as `env -S`. */
   splits?: RegExp;
   /** Whether assignments, such as `HOME=/tmp`, go before the command. */
@@ -23,6 +29,15 @@ interface Wrapper {
   /** How many words go before the command, such as the duration of `timeout`. */
   operands?: number;
 }
+
+/** GNU's `timeout`, which Homebrew names `gtimeout`. */
+const timeout: Wrapper = {
+  flags: 'fpv',
+  values: 'ks',
+  longFlags: ['foreground', 'preserve-status', 'verbose'],
+  longValues: ['kill-after', 'signal'],
+  operands: 1,
+};
 
 /** The commands that run the command in their arguments, such as `env security`. */
 const wrappers = new Map<string, Wrapper>([
@@ -47,7 +62,7 @@ const wrappers = new Map<string, Wrapper>([
     },
   ],
   ['nohup', {}],
-  ['nice', { values: 'n', longValues: ['adjustment'], others: /^-[-+]?\d+$/ }],
+  ['nice', { values: 'n', longValues: ['adjustment'], others: /^(?:-[-+]?|\+)\d+$/ }],
   [
     'time',
     {
@@ -58,18 +73,20 @@ const wrappers = new Map<string, Wrapper>([
       longValues: ['output', 'format'],
     },
   ],
+  ['timeout', timeout],
+  ['gtimeout', timeout],
+  ['setsid', { flags: 'cfw', prints: 'hV', longFlags: ['ctty', 'fork', 'wait'] }],
+  ['caffeinate', { flags: 'dimsu', values: 'tw' }],
   [
-    'timeout',
+    'arch',
     {
-      flags: 'fpv',
-      values: 'ks',
-      longFlags: ['foreground', 'preserve-status', 'verbose'],
-      longValues: ['kill-after', 'signal'],
-      operands: 1,
+      flags: 'c',
+      values: 'de',
+      prints: 'h',
+      others: /^-(?:32|64|i386|x86_64h?|arm64e?)$/,
+      otherValue: '-arch',
     },
   ],
-  ['caffeinate', { flags: 'dimsu', values: 'tw' }],
-  ['arch', { flags: 'c', values: 'de', prints: 'h', others: /^-(?:32|64|i386|x86_64h?|arm64e?)$/ }],
   [
     'xargs',
     {
@@ -90,6 +107,7 @@ const wrappers = new Map<string, Wrapper>([
       ],
       longValues: ['arg-file', 'delimiter', 'max-args', 'max-procs', 'max-chars'],
       others: /^-[eil]/,
+      replaces: /^(?:-[0oprtx]*[IJi]|--replace)/,
     },
   ],
   ['stdbuf', { values: 'ioe', longValues: ['input', 'output', 'error'] }],
@@ -117,6 +135,9 @@ function optionOf(wrapper: Wrapper, word: string): Option {
   if (wrapper.others?.test(word)) {
     return 'flag';
   }
+  if (word === wrapper.otherValue) {
+    return 'takes the next word';
+  }
   if (word.startsWith('--')) {
     return longOption(wrapper, word);
   }
@@ -143,7 +164,7 @@ function optionOf(wrapper: Wrapper, word: string): Option {
 function withSplit(value: string, after: string[]): string[] | undefined {
   const [text = '', ...rest] = value === '' ? after : [value, ...after];
   const commands = plainCommands(text, unixGrammar);
-  return commands && commands.length <= 1 ? [...commands.flat(), ...rest] : undefined;
+  return commands && commands.length <= 1 ? [...commands.flat().map(unquoted), ...rest] : undefined;
 }
 
 /** The words from the command on, past the assignments and the operands before it. */
@@ -159,7 +180,11 @@ function fromCommand({ assignments, operands = 0 }: Wrapper, words: string[]): s
  */
 function commandBehind(wrapper: Wrapper, args: string[]): string[] | undefined {
   let rest = args;
-  for (let word = rest[0]; word?.startsWith('-'); word = rest[0]) {
+  for (
+    let word = rest[0];
+    word !== undefined && (word.startsWith('-') || wrapper.others?.test(word));
+    word = rest[0]
+  ) {
     const after = rest.slice(1);
     if (word === '--') {
       return fromCommand(wrapper, after);
@@ -181,10 +206,14 @@ function commandBehind(wrapper: Wrapper, args: string[]): string[] | undefined {
   return fromCommand(wrapper, rest);
 }
 
+/** Whether the command `name` runs a script. */
+const isShell = (name: string) =>
+  unixShells.has(name) || powershellNames.has(name) || name === windowsShell;
+
 /**
  * The words of the command that `words` runs, through each wrapper: `security list` for
  * `env nice security list`. The words are empty when nothing runs, and there are none when the
- * options of a wrapper can't be read.
+ * options of a wrapper can't be read, or when a wrapper puts words from stdin in a shell's script.
  */
 export function unwrapped(words: string[]): string[] | undefined {
   const [command, ...args] = words;
@@ -193,5 +222,11 @@ export function unwrapped(words: string[]): string[] | undefined {
     return words;
   }
   const behind = commandBehind(wrapper, args);
-  return behind && unwrapped(behind);
+  const run = behind && unwrapped(behind);
+  if (run?.[0] === undefined || !wrapper.replaces) {
+    return run;
+  }
+  const options = args.slice(0, args.length - behind!.length);
+  const replaced = options.some((option) => wrapper.replaces!.test(option));
+  return replaced && isShell(nameOf(run[0])) ? undefined : run;
 }

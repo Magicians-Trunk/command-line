@@ -1,8 +1,20 @@
-import { plainCommands } from './plain-script.ts';
+import { plainCommands, unquoted } from './plain-script.ts';
 import type { PlainGrammar } from './plain-script.ts';
 
 /** The names that start a Unix shell. */
-export const unixShells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'csh', 'tcsh', 'fish']);
+export const unixShells = new Set([
+  'sh',
+  'ash',
+  'dash',
+  'bash',
+  'rbash',
+  'zsh',
+  'ksh',
+  'mksh',
+  'csh',
+  'tcsh',
+  'fish',
+]);
 
 /** A script of plain words: nothing in it expands, redirects, escapes or comments. */
 export const unixGrammar: PlainGrammar = {
@@ -16,9 +28,16 @@ export const unixGrammar: PlainGrammar = {
  * name, so the command can't be read from its own first word.
  */
 export const shellWords = new Set([
+  '-',
   '.',
   'source',
   'eval',
+  'emulate',
+  'hash',
+  'compgen',
+  'mapfile',
+  'readarray',
+  'hup',
   'builtin',
   'trap',
   'alias',
@@ -47,11 +66,39 @@ export const shellWords = new Set([
 /** An assignment before a command, such as `HOME=/tmp`. */
 const assignment = /^\w+\+?=/;
 
+/** A long option before the script that leaves it as it is, or a dash that ends the options. */
+const plainLongOption = /^(?:-|--(?:login|noprofile|norc|posix)?)$/;
+
 /**
- * The options before the script that leave it as it is, such as `-lc`, `--login` or `--`. An `s`
- * takes the script from stdin.
+ * Letters before the script that leave it as it is, such as `-lc`. An `s` takes the script from stdin.
+ * In some shells, a capital letter takes the next word.
  */
-const plainOption = /^(?:[-+][a-rt-zA-Z]*|--(?:login|noprofile|norc|posix)?)$/;
+const smallLetters = /^[-+][a-rt-z]+$/;
+const anyLetters = /^[-+][a-rt-zA-Z]+$/;
+
+/** The shells where `-O` takes the name of a setting from the next word. */
+const bashes = new Set(['bash', 'rbash']);
+/** The shells whose options after the script can give one more script. */
+const manyScripts = new Set(['fish', 'csh', 'tcsh']);
+
+/**
+ * How many words the option `word` of `shell` takes, with its own. An `o` at its end takes the name of
+ * a setting from the next word. There are none for a word that the guard can't read, such as `-obeep`.
+ */
+function optionWords(shell: string, word: string): number | undefined {
+  if (plainLongOption.test(word)) {
+    return 1;
+  }
+  const isBash = bashes.has(shell);
+  if (!(isBash || shell === 'zsh' ? anyLetters : smallLetters).test(word)) {
+    return undefined;
+  }
+  const setting = word.search(isBash ? /[oO]/ : /o/);
+  if (setting === -1) {
+    return 1;
+  }
+  return setting === word.length - 1 ? 2 : undefined;
+}
 
 /** The words of a command past the assignments before it, such as `HOME=/tmp`. */
 function pastAssignments(words: string[]): string[] {
@@ -66,15 +113,17 @@ const zshPath = /^=[^=]/;
 function scriptOf(shell: string, args: string[]): string | undefined {
   let at = 0;
   let command = false;
-  for (let arg = args[at]; arg !== undefined && plainOption.test(arg); arg = args[at]) {
-    const letters = arg.startsWith('--') ? '' : arg;
-    command ||= letters.startsWith('-') && letters.includes('c');
-    // Each `o` and `O` takes the name of a setting from the next word.
-    at += 1 + letters.replace(/[^oO]/g, '').length;
+  for (let word = args[at]; word !== undefined && /^[-+]/.test(word); word = args[at]) {
+    const taken = optionWords(shell, word);
+    if (taken === undefined) {
+      return undefined;
+    }
+    command ||= /^-[^-]*c/.test(word);
+    at += taken;
   }
-  // fish takes `-c` with the script in the same word, and runs more scripts from other options.
+  // fish takes `-c` with the script in the same word.
   const readable = shell !== 'fish' || args[0] === '-c';
-  const more = args.slice(at + 1).some((arg) => arg.startsWith('-'));
+  const more = manyScripts.has(shell) && args.slice(at + 1).some((arg) => arg.startsWith('-'));
   return command && readable && !more ? args[at] : undefined;
 }
 
@@ -87,7 +136,8 @@ export function unixCommands(shell: string, args: string[]): string[][] | undefi
     return [];
   }
   const script = scriptOf(shell, args);
-  const commands = script === undefined ? undefined : plainCommands(script, unixGrammar);
+  const read = script === undefined ? undefined : plainCommands(script, unixGrammar);
+  const commands = read?.map((words) => words.map(unquoted));
   return commands?.flat().some((word) => zshPath.test(word))
     ? undefined
     : commands?.map(pastAssignments).filter((words) => words.length > 0);

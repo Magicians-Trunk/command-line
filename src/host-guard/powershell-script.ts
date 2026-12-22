@@ -1,5 +1,8 @@
 import { readAt } from './read-at.ts';
 
+/** The names that start PowerShell. */
+export const powershellNames = new Set(['powershell', 'pwsh']);
+
 /** The switches PowerShell may take before `-Command`, which leave the script as it is. */
 const plainSwitches = new Set(['-noprofile', '-noninteractive']);
 

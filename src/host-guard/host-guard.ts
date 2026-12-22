@@ -1,5 +1,5 @@
 import { nameOf } from './name-of.ts';
-import { powershellCommands } from './powershell-script.ts';
+import { powershellCommands, powershellNames } from './powershell-script.ts';
 import { shellWords, unixCommands, unixShells } from './unix-shell.ts';
 import { windowsCommands, windowsShell } from './windows-shell.ts';
 import { unwrapped } from './wrappers.ts';
@@ -28,9 +28,6 @@ const trustCommands = new Set([
 
 /** The Linux commands that change the trust store. With only `--help`, each one changes nothing. */
 const linuxTrustStore = new Set(['update-ca-certificates', 'update-ca-trust', 'trust']);
-
-/** The names that start PowerShell. */
-const powershellNames = new Set(['powershell', 'pwsh']);
 
 /**
  * The PowerShell commands a guarded run lets a script run: they read the host's ports and
@@ -95,10 +92,13 @@ const versions = new Map([
 
 /**
  * The command `name args` as a refusal names it: its name and its first argument, up to a blank or an
- * equals sign. The rest can hold a password.
+ * equals sign. A Windows switch, such as `/pass:example`, also ends at its colon. The rest can hold a
+ * password.
  */
 const shownInRefusal = (name: string, [first]: string[]) =>
-  first === undefined ? name : `${name} ${first.split(/[\s=]/, 1)[0]!}`;
+  first === undefined
+    ? name
+    : `${name} ${first.split(first.startsWith('/') ? /[\s=:]/ : /[\s=]/, 1)[0]!}`;
 
 let tell: ((message: string) => void) | undefined;
 

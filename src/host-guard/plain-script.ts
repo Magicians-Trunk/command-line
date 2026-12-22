@@ -13,8 +13,11 @@ export interface PlainGrammar {
 /** The quotes around each part of a word. */
 const quotes = /'([^']*)'|"([^"]*)"/g;
 
+/** `word` without its quotes. */
+export const unquoted = (word: string) => word.replace(quotes, '$1$2');
+
 /**
- * The words of each command in `script`, without their quotes. There are none when the script holds
+ * The words of each command in `script`, with their quotes. There are none when the script holds
  * anything other than words, blanks and separators, so its commands can't be read from its text.
  */
 export function plainCommands(script: string, grammar: PlainGrammar): string[][] | undefined {
@@ -28,7 +31,7 @@ export function plainCommands(script: string, grammar: PlainGrammar): string[][]
       return undefined;
     }
     if (word !== undefined) {
-      commands.at(-1)!.push(word.replace(quotes, '$1$2'));
+      commands.at(-1)!.push(word);
     } else if (between !== undefined) {
       commands.push([]);
     }
