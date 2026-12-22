@@ -140,6 +140,25 @@ describe('a guarded run', () => {
     ]);
   });
 
+  it.each([
+    [
+      'security',
+      ['add-generic-password', '-a', 'x', '-w', 'example'],
+      'security add-generic-password',
+    ],
+    ['env', ['PASSWORD=example', 'sudo', '-S', 'example'], 'sudo -S'],
+    ['sudo', ['PASSWORD=example', 'true'], 'sudo PASSWORD'],
+    ['env', ['--password=example', 'true'], 'env --password'],
+    ['sh', ['-c', 'security unlock-keychain -p example'], 'sh -c'],
+    ['cmd', ['/ccmdkey /add:x /pass:example'], 'cmd /ccmdkey'],
+    ['powershell', ['cmdkey /add:x /pass:example'], 'powershell cmdkey'],
+    ['zsh', [], 'zsh'],
+  ])('names only the command and its first argument when it refuses %s %j', (tool, args, named) => {
+    expect(() => standIn(tool, args)).toThrow(
+      new HostRefused(`${named} would change this host, so this run stops here.`),
+    );
+  });
+
   it('answers keeping a folder out of Time Machine as done, and refuses any other tmutil', () => {
     expect(standIn('tmutil', ['addexclusion', '/var/cache/example'])).toBe('');
     expect(() => standIn('tmutil', ['disable'])).toThrow(HostRefused);

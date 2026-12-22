@@ -103,6 +103,13 @@ const versions = new Map([
   ['winget --version', 'winget (stand-in)'],
 ]);
 
+/**
+ * The command `name args` as a refusal names it: its name and its first argument, up to a blank or an
+ * equals sign. The rest can hold a password.
+ */
+const shownInRefusal = (name: string, [first]: string[]) =>
+  first === undefined ? name : `${name} ${first.split(/[\s=]/, 1)[0]!}`;
+
 let tell: ((message: string) => void) | undefined;
 
 /** A host-trust action a guarded run refused, so the run stops there. */
@@ -144,14 +151,15 @@ export function standIn(command: string, commandArgs: string[]): string | undefi
     return undefined;
   }
   const [ran = command, ...args] = words ?? [command, ...commandArgs];
-  const line = [nameOf(ran), ...args].join(' ');
+  const name = nameOf(ran);
+  const line = [name, ...args].join(' ');
   const version = versions.get(line);
   if (version !== undefined) {
     return version;
   }
   const changes = stubbed.find(([action]) => action.test(line))?.[1];
   if (changes === undefined) {
-    refuseOnHost(line);
+    refuseOnHost(shownInRefusal(name, args));
   }
   tell(`Left this host's ${changes} alone: ${line}`);
   return '';
