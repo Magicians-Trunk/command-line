@@ -1,8 +1,7 @@
 import { nameOf } from './name-of.ts';
 import { plainCommands, unquoted } from './plain-script.ts';
-import { powershellNames } from './powershell-script.ts';
-import { unixGrammar, unixShells } from './unix-shell.ts';
-import { windowsShell } from './windows-shell.ts';
+import { unixGrammar } from './unix-shell.ts';
+import { runsStdin } from './xargs.ts';
 
 /** The options of a wrapper, as macOS and GNU document them, and what it takes before its command. */
 interface Wrapper {
@@ -20,8 +19,8 @@ interface Wrapper {
   others?: RegExp;
   /** An option of that kind that takes the next word, such as `-arch arm64`. */
   otherValue?: string;
-  /** The option that puts words from stdin in place of a word of the command, such as `xargs -I`. */
-  replaces?: RegExp;
+  /** Whether the wrapper gives its command more words from stdin, as `xargs` does. */
+  readsStdin?: boolean;
   /** The option whose value holds more words of the wrapper's own command line, such as `env -S`. */
   splits?: RegExp;
   /** Whether assignments, such as `HOME=/tmp`, go before the command. */
@@ -29,15 +28,6 @@ interface Wrapper {
   /** How many words go before the command, such as the duration of `timeout`. */
   operands?: number;
 }
-
-/** GNU's `timeout`, which Homebrew names `gtimeout`. */
-const timeout: Wrapper = {
-  flags: 'fpv',
-  values: 'ks',
-  longFlags: ['foreground', 'preserve-status', 'verbose'],
-  longValues: ['kill-after', 'signal'],
-  operands: 1,
-};
 
 /** The commands that run the command in their arguments, such as `env security`. */
 const wrappers = new Map<string, Wrapper>([
@@ -73,8 +63,16 @@ const wrappers = new Map<string, Wrapper>([
       longValues: ['output', 'format'],
     },
   ],
-  ['timeout', timeout],
-  ['gtimeout', timeout],
+  [
+    'timeout',
+    {
+      flags: 'fpv',
+      values: 'ks',
+      longFlags: ['foreground', 'preserve-status', 'verbose'],
+      longValues: ['kill-after', 'signal'],
+      operands: 1,
+    },
+  ],
   ['setsid', { flags: 'cfw', prints: 'hV', longFlags: ['ctty', 'fork', 'wait'] }],
   ['caffeinate', { flags: 'dimsu', values: 'tw' }],
   [
@@ -107,7 +105,7 @@ const wrappers = new Map<string, Wrapper>([
       ],
       longValues: ['arg-file', 'delimiter', 'max-args', 'max-procs', 'max-chars'],
       others: /^-[eil]/,
-      replaces: /^(?:-[0oprtx]*[IJi]|--replace)/,
+      readsStdin: true,
     },
   ],
   ['stdbuf', { values: 'ioe', longValues: ['input', 'output', 'error'] }],
@@ -175,10 +173,11 @@ function fromCommand({ assignments, operands = 0 }: Wrapper, words: string[]): s
 
 /**
  * The words of the command that `wrapper` runs with `args`, past the wrapper's own options.
- * They are empty for a wrapper that runs no command, such as `command -v`. There are none for an
- * option that the wrapper does not document, since the next word can be its value or the command.
+ * They are empty when no command is there, and `prints` stands for a wrapper that runs none, such as
+ * `command -v`. There are none for an option that the wrapper does not document, since the next word
+ * can be its value or the command.
  */
-function commandBehind(wrapper: Wrapper, args: string[]): string[] | undefined {
+function commandBehind(wrapper: Wrapper, args: string[]): string[] | 'prints' | undefined {
   let rest = args;
   for (
     let word = rest[0];
@@ -199,34 +198,34 @@ function commandBehind(wrapper: Wrapper, args: string[]): string[] | undefined {
       return undefined;
     }
     if (option === 'prints') {
-      return [];
+      return 'prints';
     }
     rest = option === 'flag' ? after : after.slice(1);
   }
   return fromCommand(wrapper, rest);
 }
 
-/** Whether the command `name` runs a script. */
-const isShell = (name: string) =>
-  unixShells.has(name) || powershellNames.has(name) || name === windowsShell;
+/** The wrapper `name`, if it is one. Homebrew puts a `g` before the name of a GNU command. */
+const wrapperOf = (name: string) =>
+  wrappers.get(name) ?? (name.startsWith('g') ? wrappers.get(name.slice(1)) : undefined);
 
 /**
  * The words of the command that `words` runs, through each wrapper: `security list` for
- * `env nice security list`. The words are empty when nothing runs, and there are none when the
- * options of a wrapper can't be read, or when a wrapper puts words from stdin in a shell's script.
+ * `env nice security list`. A wrapper that only prints is the command itself. The words are empty
+ * when no command is there. There are none when the options of a wrapper can't be read, or when stdin
+ * gives the command or its script.
  */
 export function unwrapped(words: string[]): string[] | undefined {
   const [command, ...args] = words;
-  const wrapper = command === undefined ? undefined : wrappers.get(nameOf(command));
-  if (wrapper === undefined) {
+  const wrapper = command === undefined ? undefined : wrapperOf(nameOf(command));
+  const behind = wrapper && commandBehind(wrapper, args);
+  if (wrapper === undefined || behind === 'prints') {
     return words;
   }
-  const behind = commandBehind(wrapper, args);
   const run = behind && unwrapped(behind);
-  if (run?.[0] === undefined || !wrapper.replaces) {
+  if (!behind || !run || !wrapper.readsStdin) {
     return run;
   }
-  const options = args.slice(0, args.length - behind!.length);
-  const replaced = options.some((option) => wrapper.replaces!.test(option));
-  return replaced && isShell(nameOf(run[0])) ? undefined : run;
+  const options = args.slice(0, args.length - behind.length);
+  return runsStdin(options, behind, run) ? undefined : run;
 }

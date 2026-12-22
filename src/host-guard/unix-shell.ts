@@ -79,7 +79,7 @@ const anyLetters = /^[-+][a-rt-zA-Z]+$/;
 /** The shells where `-O` takes the name of a setting from the next word. */
 const bashes = new Set(['bash', 'rbash']);
 /** The shells whose options after the script can give one more script. */
-const manyScripts = new Set(['fish', 'csh', 'tcsh']);
+export const manyScripts = new Set(['fish', 'csh', 'tcsh']);
 
 /**
  * How many words the option `word` of `shell` takes, with its own. An `o` at its end takes the name of
