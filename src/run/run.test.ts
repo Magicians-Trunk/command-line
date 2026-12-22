@@ -111,6 +111,33 @@ describe('a command line', () => {
   });
 });
 
+/** `notes`, whose version function stops on `thrown`. */
+const versionStopsOn = (thrown: unknown): Tool => ({
+  ...notes,
+  tellVersion() {
+    throw thrown;
+  },
+});
+
+describe('a version function that stops', () => {
+  it('tells one of the tool’s own errors with its exit code', async () => {
+    expect(await ran(['--version'], versionStopsOn(new LockedError('Locked.')))).toEqual({
+      stdout: '',
+      stderr: 'Locked.\n\nRun notes --help to see its arguments and options.\n',
+      exit: EXIT.conflict,
+    });
+  });
+
+  it('tells a bug with its stack trace and where to report it', async () => {
+    const bug = new TypeError('x is not a function');
+    expect(await ran(['--version'], versionStopsOn(bug))).toEqual({
+      stdout: '',
+      stderr: `${bug.stack}\n\nThis is a bug in notes. Report it at https://example.test/issues. Give the command line and the text above in the report.\n`,
+      exit: EXIT.failed,
+    });
+  });
+});
+
 /** A tool whose command `end` ends when `ending` settles, with what it gives back. */
 function endingTool(ending: ToolRun): Tool {
   const end = defineCommand({ meta: { description: 'End.' }, run: ending });
@@ -402,6 +429,35 @@ describe('a command that stops', () => {
     });
   });
 
+  it('tells an own error whose class extends a built-in bug class with its exit code', async () => {
+    class WrongWidthError extends TypeError {}
+    const tool = {
+      ...notes,
+      errors: [{ type: WrongWidthError, exit: EXIT.usage, about: ['width'] }],
+    };
+    stopsOn(new WrongWidthError('The width is wrong.'));
+    expect(await ran(['read', 'Plans'], tool)).toEqual({
+      stdout: '',
+      stderr: `The width is wrong.\n\n  -w, --width  The width.\n\n${readHelp}`,
+      exit: EXIT.usage,
+    });
+  });
+
+  it('tells a program that is not installed as one, and exits 1', async () => {
+    stopsOn(
+      Object.assign(new Error('spawn pandoc ENOENT'), {
+        code: 'ENOENT',
+        syscall: 'spawn pandoc',
+        path: 'pandoc',
+      }),
+    );
+    expect(await ran(['read', 'Plans'])).toEqual({
+      stdout: '',
+      stderr: `The program pandoc is not installed or not on the PATH.\n\n${readHelp}`,
+      exit: EXIT.failed,
+    });
+  });
+
   it('tells a bug with its stack trace and where to report it, and exits 1', async () => {
     const bug = new TypeError('x is not a function');
     stopsOn(bug);
@@ -443,7 +499,7 @@ describe('a tool that is one command', () => {
     expect(await ran(['Trips'], addNote)).toEqual({ stdout: '', stderr: '', exit: EXIT.done });
     expect(steps).toEqual(['setup', 'add Trips input true no-input undefined', 'cleanup']);
     expect(await ran(['Trips', '--kind', 'list', '--tone', 'dry'], addNote)).toMatchObject({
-      exit: 0,
+      exit: EXIT.done,
     });
   });
 
@@ -453,7 +509,11 @@ describe('a tool that is one command', () => {
   });
 
   it('agrees to its yes or no question with --yes, and asks nothing', async () => {
-    expect(await ran(['Old', '--yes'], addNote)).toEqual({ stdout: '', stderr: '', exit: 0 });
+    expect(await ran(['Old', '--yes'], addNote)).toEqual({
+      stdout: '',
+      stderr: '',
+      exit: EXIT.done,
+    });
     expect(steps).toContain('add Old input true no-input undefined');
   });
 
@@ -486,7 +546,10 @@ describe('a tool that is one command', () => {
       'add-note has no option --inptu. The nearest option is --input.\n\n' +
         'Run add-note --help to see its arguments and options.\n',
     );
-    expect(await ran([], addNote)).toMatchObject({ stderr: /^add-note needs NOTE\./, exit: 2 });
+    expect(await ran([], addNote)).toMatchObject({
+      stderr: expect.stringMatching(/^add-note needs NOTE\./),
+      exit: EXIT.usage,
+    });
     expect(await ran(['Trips', '--kind', 'lsit'], addNote)).toEqual({
       stdout: '',
       stderr:
@@ -560,7 +623,7 @@ describe('a hidden command', () => {
   });
 
   it('runs as any command does', async () => {
-    expect(await ran(['api', 'seal'], vault)).toEqual({ stdout: '', stderr: '', exit: 0 });
+    expect(await ran(['api', 'seal'], vault)).toEqual({ stdout: '', stderr: '', exit: EXIT.done });
     expect(sealed).toEqual(['seal']);
   });
 

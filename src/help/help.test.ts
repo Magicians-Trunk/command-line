@@ -34,7 +34,10 @@ describe('the help of a tool', () => {
     );
     expect(help).toContain('\nRead:\n  read  Print a note.\n\nChange:\n  tag  Change the tags');
     expect(help).toContain('  --version   Print the version of notes.\n');
-    expect(help).toContain('\nExit codes:\n  0  The command did all that you told it to do.\n');
+    expect(help).toContain(
+      '\nExit codes:\n  0  The command did all that you told it to do.\n' +
+        '  1  The command failed, or a program that it starts is not there.\n',
+    );
     expect(help).toMatch(
       /Run notes <command> --help to see the arguments and options of a command\.\nReport a bug: https:\/\/example\.test\/issues\n$/,
     );

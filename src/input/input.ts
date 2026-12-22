@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { written } from '../commands/commands.ts';
 import type { Command } from '../commands/commands.ts';
 import { UsageError } from '../errors/errors.ts';
-import { nearest, ownValue } from '../nearest/nearest.ts';
+import { nearestSentence, ownValue } from '../nearest/nearest.ts';
 
 /** A command with the schema of its whole input. */
 export type InputCommand<T extends ArgsDef = ArgsDef> = Command<T> & {
@@ -73,8 +73,7 @@ function wrongValue(args: ArgsDef, input: unknown, issue: z.core.$ZodIssue): str
   const given = shown(valueAt(input, issue.path));
   if (issue.code === 'invalid_value') {
     const values = issue.values.map(shown);
-    const near = nearest(given, values);
-    const correct = near ? ` The nearest value is ${near}.` : '';
+    const correct = nearestSentence('value', given, values);
     return `${name} takes ${listed(values, 'disjunction')}, not ${given}.${correct}`;
   }
   if (issue.code === 'invalid_type') {
