@@ -16,6 +16,8 @@ overrides:
   minimatch@<11.0.10: ^11.0.10
   typedoc>minimatch: 10.2.6
   node-forge@<=1.4.3: 1.4.4
+  hast-util-from-html@<2.1.0: 2.1.0
+  hast-util-raw@<9.2.2: 9.2.2
   plist@<5.0.1: 5.0.1
   qs@>=6.7.0 <=6.16.0: 6.16.1
   semver@<5.7.3: 5.7.3
