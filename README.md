@@ -129,7 +129,7 @@ A tool that runs host commands asks the host guard before each one, from `@magic
 * Stand-ins - `brew --version` answers `Homebrew (stand-in)`, and `winget --version` answers `winget (stand-in)`. On a Mac, a trust or removal of a certificate with `security`, and a folder kept out of Time Machine, count as done and change nothing. The function given to `guardHost` hears each certificate and Time Machine action.
 * Refusals - each other command on the guard's list throws a `HostRefused`, so the run stops there. The list holds the commands for the keychain, the trust store, the administrator, LaunchAgents, Homebrew, winget and Time Machine. Its message says that the command would change this host. `refuseOnHost` throws the same error.
 * Names - the guard reads the name of a command in any case, from its whole path, with or without `.exe`, such as `PowerShell.exe`.
-* Wrappers - the guard looks through a wrapper to the command that it runs, such as `security` in `env security`. It answers the command as it answers that command on its own.
+* Wrappers - the guard looks through a wrapper to the command that it runs, such as `security` in `env security`. It answers the command as it answers that command on its own. It skips the wrapper's own options, assignments and operands, so `env kubectl get security` has no stand-in. The guard refuses a wrapper with an option that it does not know.
 * PowerShell - a PowerShell command line passes only when its script runs nothing but five read-only commands for ports and processes. The guard refuses each other script, and each script that it cannot read as a plain list of commands.
 * Other commands - a command that is not on the list has no stand-in, so the tool runs it.
 

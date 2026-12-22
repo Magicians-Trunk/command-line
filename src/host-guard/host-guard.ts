@@ -1,5 +1,6 @@
 import { win32 } from 'node:path';
 import { powershellCommands } from './powershell-script.ts';
+import { unwrapped } from './wrappers.ts';
 
 /**
  * The host commands that reach the host's trust: its keychain and trust store, the administrator,
@@ -20,24 +21,6 @@ const trustCommands = new Set([
 
 /** The names that start PowerShell. */
 const powershellNames = new Set(['powershell', 'pwsh']);
-
-/**
- * The commands that run the command in their arguments, such as `env security`. The guard looks
- * through each one to the command that it runs.
- */
-const wrappers = new Set([
-  'env',
-  'nohup',
-  'nice',
-  'time',
-  'timeout',
-  'caffeinate',
-  'arch',
-  'xargs',
-  'stdbuf',
-  'command',
-  'exec',
-]);
 
 /**
  * The PowerShell commands a guarded run lets a script run: they read the host's ports and
@@ -69,20 +52,6 @@ const nameOf = (command: string) =>
     .basename(command)
     .replace(/\.exe$/i, '')
     .toLowerCase();
-
-/** Whether the guard knows the command `name`: a host-trust command, PowerShell or a wrapper. */
-const known = (name: string) =>
-  trustCommands.has(name) || powershellNames.has(name) || wrappers.has(name);
-
-/**
- * The command that `name args` runs, as its name and arguments. For a wrapper, that is the first
- * argument that the guard knows, with the arguments after it. For each other command, and for a
- * wrapper with no such argument, that is `name args` itself.
- */
-function unwrapped(name: string, args: string[]): [string, string[]] {
-  const at = wrappers.has(name) ? args.findIndex((arg) => known(nameOf(arg))) : -1;
-  return at === -1 ? [name, args] : unwrapped(nameOf(args[at]!), args.slice(at + 1));
-}
 
 /** Whether `name args` reaches the host's trust. */
 const reachesTrust = (name: string, args: string[]) =>
@@ -127,12 +96,18 @@ export function refuseOnHost(what: string): void {
  * The stand-in's answer for `command`, in a guarded run: `brew --version`, `winget --version`,
  * trusting or removing a certificate, and keeping a folder out of Time Machine, which change
  * nothing. The stand-in refuses every other host-trust command, and every PowerShell script that
- * runs more than the harmless commands. It reads the command's name in any case, and looks through each wrapper to
- * the command that it runs. Outside a guarded run, or for any other command, there is none.
+ * runs more than the harmless commands. It reads the command's name in any case, and looks through
+ * each wrapper to the command that it runs. It refuses a wrapper with an option that it can't read.
+ * Outside a guarded run, or for any other command, there is none.
  */
 export function standIn(command: string, commandArgs: string[]): string | undefined {
-  const [name, args] = unwrapped(nameOf(command), commandArgs);
-  if (!tell || !reachesTrust(name, args)) {
+  if (!tell) {
+    return undefined;
+  }
+  const words = unwrapped([command, ...commandArgs], nameOf);
+  const [ran, ...args] = words ?? [command, ...commandArgs];
+  const name = ran === undefined ? '' : nameOf(ran);
+  if (words && !reachesTrust(name, args)) {
     return undefined;
   }
   const line = [name, ...args].join(' ');

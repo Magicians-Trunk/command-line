@@ -113,6 +113,43 @@ describe('a guarded run', () => {
     expect(standIn('env', ['pwsh', '-Command', 'Get-Process'])).toBeUndefined();
   });
 
+  it.each([
+    ['env', ['kubectl', 'get', 'security']],
+    ['nice', ['cat', '/etc/security']],
+    ['env', ['TOOL=/usr/bin/security', 'kubectl', 'version']],
+    ['env', ['-u', 'security', '-i', 'kubectl', 'version']],
+    ['env', ['--unset=sudo', '--chdir', 'brew', '--null', 'kubectl']],
+    ['env', ['-', 'kubectl', 'sudo']],
+    ['env', ['HOME=/tmp']],
+    ['nice', ['-n10', '-5', 'kubectl', 'security']],
+    ['xargs', ['-I', 'security', '-n1', 'kubectl']],
+    ['nohup', ['--', 'kubectl', 'security']],
+    ['arch', ['-arm64', '-e', 'TOOL=security', 'kubectl', 'security']],
+    ['command', ['-v', 'security']],
+    ['nice', ['--version', 'security']],
+  ])('has no stand-in for %s %j, which only names a guarded command', (wrapper, args) => {
+    expect(standIn(wrapper, args)).toBeUndefined();
+  });
+
+  it.each([
+    ['env', ['-iu', 'HOME', 'A=b', 'C=d', 'security', 'list']],
+    ['env', ['--', 'A=b', 'security', 'list']],
+    ['timeout', ['-k', '5', '--signal=TERM', '--foreground', '10', 'security', 'list']],
+    ['xargs', ['-0n', '1', 'security', 'list']],
+    ['time', ['-p', '-o', 'out.txt', 'security', 'list']],
+    ['exec', ['-a', 'kubectl', 'security', 'list']],
+  ])("refuses the guarded command after the wrapper's own words in %s %j", (wrapper, args) => {
+    expect(() => standIn(wrapper, args)).toThrow(HostRefused);
+  });
+
+  it.each([
+    ['env', ['--unheard-of', 'x', 'kubectl']],
+    ['nice', ['-z', 'x', 'kubectl']],
+    ['nohup', ['-', 'kubectl']],
+  ])('refuses %s %j, whose options it cannot read', (wrapper, args) => {
+    expect(() => standIn(wrapper, args)).toThrow(HostRefused);
+  });
+
   it('refuses a PowerShell script that hides what it runs, or runs anything but the harmless commands', () => {
     const scripts = [
       "& ('cmd' + 'key') /list",
