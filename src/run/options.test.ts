@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { EXIT } from '../exit-codes/exit-codes.ts';
 import { optionNames, unknownOption } from './options.ts';
 
 describe('the names of a command’s options', () => {
@@ -39,7 +40,7 @@ describe('an option that the command does not take', () => {
     expect(told('Plans', '--titel=T')?.message).toBe(
       'notes add has no option --titel. The nearest option is --title.',
     );
-    expect(told('--titel')).toMatchObject({ exit: 2, about: [] });
+    expect(told('--titel')).toMatchObject({ exit: EXIT.usage, about: [] });
   });
 
   it('names the option alone, when no option is near and it is a plain option name', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { nearest } from './nearest.ts';
+import { nearest, nearestSentence } from './nearest.ts';
 
 describe('the nearest name', () => {
   it('is the one name that starts with the given name', () => {
@@ -17,5 +17,12 @@ describe('the nearest name', () => {
 
   it('is not a name that starts with the given name when there are two', () => {
     expect(nearest('me', ['merged', 'mew'])).toBe('mew');
+  });
+});
+
+describe('the sentence that names the nearest name', () => {
+  it('says what the name is, after a space, or is empty when no name is near', () => {
+    expect(nearestSentence('command', 'mov', ['move'])).toBe(' The nearest command is move.');
+    expect(nearestSentence('command', 'zzzzzz', ['move'])).toBe('');
   });
 });

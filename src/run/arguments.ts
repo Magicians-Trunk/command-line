@@ -8,8 +8,8 @@ import type { z } from 'zod';
 import { isRequired } from '../commands/command-args.ts';
 import { written } from '../commands/commands.ts';
 import { UsageError } from '../errors/errors.ts';
-import { requires } from '../input/input.ts';
-import { nearest, ownValue } from '../nearest/nearest.ts';
+import { listed, requires } from '../input/input.ts';
+import { nearestSentence, ownValue } from '../nearest/nearest.ts';
 
 /** The command that a command line names, and the words after its name. */
 export interface CommandWords {
@@ -32,9 +32,6 @@ const unchecked = (args: ArgsDef): ArgsDef =>
         : { ...arg, required: false },
     ]),
   );
-
-/** Words as a list in a sentence, such as `a, b, or c`. */
-const listed = new Intl.ListFormat('en', { type: 'disjunction' });
 
 /**
  * What is wrong with the arguments and options that `rest` gives, as one usage error, or none. The
@@ -61,17 +58,14 @@ export function wrongArguments({ name, rest }: CommandWords, args: ArgsDef) {
     if (options.length === 0 || options.includes(value)) {
       continue;
     }
-    const near = nearest(value, options);
-    const correct = near ? ` The nearest value is ${near}.` : '';
-    return new UsageError(`--${key} takes ${listed.format(options)}, not ${value}.${correct}`, [
-      key,
-    ]);
+    const correct = nearestSentence('value', value, options);
+    return new UsageError(
+      `--${key} takes ${listed(options, 'disjunction')}, not ${value}.${correct}`,
+      [key],
+    );
   }
   return undefined;
 }
-
-/** Words as a list in a sentence that names all of them, such as `a, b, and c`. */
-const listedAll = new Intl.ListFormat('en', { type: 'conjunction' });
 
 /**
  * What a command with the schema of its input needs and its command line does not give, as the
@@ -86,5 +80,6 @@ export function missingInput({ name, rest }: CommandWords, args: ArgsDef, schema
   if (missing.length === 0) {
     return undefined;
   }
-  return `${name} needs ${listedAll.format(missing.map((key) => written(key, args[key]!)))}.`;
+  const forms = missing.map((key) => written(key, args[key]!));
+  return `${name} needs ${listed(forms, 'conjunction')}.`;
 }

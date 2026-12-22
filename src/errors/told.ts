@@ -11,17 +11,18 @@ import type { Tool, ToolError } from '../tool/tool.ts';
 
 /**
  * The line that tells an error, or none for a bug, which stops as its code threw it, with its stack
- * trace. For what the tool and its command line refuse, it is their own message. For a path that
- * the system cannot read or write, it is the path and what is wrong with it. A bug is what JavaScript itself throws
- * for code that is wrong: a `TypeError`, `RangeError`, `ReferenceError` or `SyntaxError`. A thrown
- * value that is not an error is a bug too.
+ * trace. For what the tool and its command line refuse, it is their own message. For a path that the
+ * system cannot read or write, or a program that it cannot start, it is what is wrong with it. A bug
+ * is what JavaScript itself throws for code that is wrong: a `TypeError`, `RangeError`,
+ * `ReferenceError` or `SyntaxError`. An error that a class of the tool's `own` errors fits is not a
+ * bug. A thrown value that is not an error is a bug too.
  */
-export function toldLine(error: unknown): string | undefined {
+export function toldLine(error: unknown, own: readonly ToolError[] = []): string | undefined {
   if (!(error instanceof Error)) {
     return undefined;
   }
   const bugs = [TypeError, RangeError, ReferenceError, SyntaxError];
-  if (bugs.some((bug) => error instanceof bug)) {
+  if (!known(error, own) && bugs.some((bug) => error instanceof bug)) {
     return undefined;
   }
   return systemLine(error) ?? error.message;
@@ -96,7 +97,7 @@ export function toldOf(
   args: ArgsDef,
   own: readonly ToolError[] = [],
 ): Told | undefined {
-  const message = toldLine(error);
+  const message = toldLine(error, own);
   if (message === undefined || !(error instanceof Error)) {
     return undefined;
   }

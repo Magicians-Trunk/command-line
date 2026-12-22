@@ -10,7 +10,7 @@ import type { ExitCode } from '../exit-codes/exit-codes.ts';
 import { helpText, hidesCommands, toolHelp } from '../help/help.ts';
 import { inputOf } from '../input/input.ts';
 import type { HelpStream } from '../help/help.ts';
-import { nearest, ownValue } from '../nearest/nearest.ts';
+import { nearestSentence, ownValue } from '../nearest/nearest.ts';
 import { unknownGroupOption, unknownOption } from './options.ts';
 import { tell, tellBug, tellJson, toldOf } from '../errors/told.ts';
 import { asksJson, commandKeeping, ownErrors, OwnErrorsNotLoaded } from './tool-command.ts';
@@ -100,9 +100,14 @@ function tellNoCommand(above: string, message: string, json: boolean, help?: str
 
 /** Says that a name is not a command, and which command is nearest, when one is near. */
 function notACommand({ above, name, has }: UnknownCommand): string {
-  const near = nearest(name, has);
-  return `${above} has no command ${name}.${near ? ` The nearest command is ${near}.` : ''}`;
+  return `${above} has no command ${name}.${nearestSentence('command', name, has)}`;
 }
+
+/** The words that a command line gives each command on the way to the one it names, and that one. */
+const givenWords = ({ leading, rest }: Found): (readonly string[])[] => [
+  ...leading.map(({ args }) => args),
+  rest,
+];
 
 /** Whether a command line asks only for the tool's version. */
 const asksVersion = (rawArgs: readonly string[]) =>
@@ -140,10 +145,10 @@ function unknownLeading(tool: Tool, { def, name, rest, leading }: Found, hides: 
  * Whether a command line gives an option before the name of a command, or to a command group that
  * runs nothing.
  */
-const optionBeforeCommand = ({ def, rest, leading }: Found) =>
-  [...leading.map(({ args }) => args), ...(def.run ? [] : [rest])].some((args) =>
-    args.some((arg) => arg.startsWith('-')),
-  );
+const optionBeforeCommand = (found: Found) =>
+  givenWords(found)
+    .slice(0, found.def.run ? -1 : undefined)
+    .some((args) => args.some((arg) => arg.startsWith('-')));
 
 /**
  * Tells the error that the command `name` stopped on, one of its tool's own errors or a bug, and
@@ -173,11 +178,16 @@ async function tellStopped(
  * back the exit code of the run, and sets no exit code of the process: only the tool's bin does
  * that. These are usage errors: a command that is not there, and an option before its name that
  * the tool does not have. A command group with no command, and an absent argument or option, are
- * too. A command or a help that cannot load what it needs is a bug.
+ * too. A command or a help that cannot load what it needs is a bug. An error that the version
+ * function throws is told as the error of a command is.
  */
 export async function runCommandLine(tool: Tool, rawArgs: readonly string[]): Promise<ExitCode> {
   if (tool.tellVersion && asksVersion(rawArgs)) {
-    return tool.tellVersion() ?? EXIT.done;
+    try {
+      return tool.tellVersion() ?? EXIT.done;
+    } catch (error) {
+      return tellStopped(tool, tool.name, error, false);
+    }
   }
   try {
     return await runFound(tool, rawArgs);
@@ -240,8 +250,7 @@ export async function usageErrorOf(
   if (found.unknown) {
     return notACommand(found.unknown);
   }
-  const given = [...found.leading.map(({ args }) => args), found.rest];
-  if (given.some(asksHelp)) {
+  if (givenWords(found).some(asksHelp)) {
     return undefined;
   }
   const hides = optionBeforeCommand(found) && (await hidesCommands(command));
@@ -261,7 +270,7 @@ async function runFound(tool: Tool, rawArgs: readonly string[]): Promise<ExitCod
   const ended: Ended = { exit: EXIT.done };
   const command = commandKeeping(tool, ended);
   const found = await commandAt(command, tool.name, rawArgs);
-  const given = [...found.leading.map(({ args }) => args), found.rest];
+  const given = givenWords(found);
   const json = given.some(asksJson);
   if (found.unknown) {
     return tellNoCommand(found.name, notACommand(found.unknown), json);

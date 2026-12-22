@@ -27,8 +27,8 @@ function toldBy(telling: () => ExitCode) {
 }
 
 /** What the system cannot read or write, as Node throws it: with its code, and the path when it is about one. */
-const refused = (code: string, file?: string) =>
-  Object.assign(new Error(`${code}: as Node says it`), { code, syscall: 'open', path: file });
+const refused = (code: string, file?: string, syscall = 'open') =>
+  Object.assign(new Error(`${code}: as Node says it`), { code, syscall, path: file });
 
 describe('the line that tells an error', () => {
   it('is its message, for what the tool refuses', () => {
@@ -45,6 +45,19 @@ describe('the line that tells an error', () => {
     expect(toldLine(refused('EXDEV', '/a'))).toBe('EXDEV: as Node says it');
     expect(toldLine(refused('ENOENT'))).toBe('ENOENT: as Node says it');
   });
+
+  it.each(['spawn', 'spawnSync'])(
+    'is the program that is not there, for what %s cannot start',
+    (start) => {
+      const line = (program: string) => toldLine(refused('ENOENT', program, `${start} ${program}`));
+      expect(line('pandoc')).toBe('The program pandoc is not installed or not on the PATH.');
+      expect(line('/opt/bin/pandoc')).toBe('There is no file or folder at /opt/bin/pandoc.');
+      expect(line('bin\\pandoc.exe')).toBe('There is no file or folder at bin\\pandoc.exe.');
+      expect(toldLine(refused('EACCES', 'pandoc', `${start} pandoc`))).toBe(
+        'You do not have permission to use pandoc.',
+      );
+    },
+  );
 
   it('is none for a bug, which keeps its stack trace', () => {
     for (const bug of [new TypeError('x'), new RangeError('x'), new ReferenceError('x')]) {
@@ -96,6 +109,17 @@ describe('what to tell of an error', () => {
       message: 'Locked.',
       forms: [],
     });
+  });
+
+  it('is one of the tool’s own errors also when its class extends a built-in bug class', () => {
+    class WrongTagError extends TypeError {}
+    const own = [{ type: WrongTagError, exit: EXIT.usage }];
+    expect(toldOf(new WrongTagError('Wrong tag.'), args, own)).toEqual({
+      exit: EXIT.usage,
+      message: 'Wrong tag.',
+      forms: [],
+    });
+    expect(toldOf(new TypeError('x'), args, own)).toBeUndefined();
   });
 
   it('is any other error with its line and its exit code, and none for a bug', () => {

@@ -16,7 +16,7 @@ export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 /** What each exit code means, as a tool's own help lists them. */
 export const EXIT_MEANINGS: Record<ExitCode, string> = {
   0: 'The command did all that you told it to do.',
-  1: 'The command failed.',
+  1: 'The command failed, or a program that it starts is not there.',
   2: 'The command line is wrong.',
   3: 'A file, or a different thing that the command line names, is not there.',
   4: 'The system did not give permission to read or write a file.',

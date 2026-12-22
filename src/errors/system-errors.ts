@@ -24,10 +24,30 @@ const REFUSED_EXIT: Record<string, ExitCode> = {
 const isSystemError = (error: Error): error is NodeJS.ErrnoException =>
   'code' in error && 'syscall' in error;
 
-/** What is wrong with the path that a system error is about, as a sentence, or none for any other error. */
-export const systemLine = (error: Error): string | undefined =>
-  isSystemError(error) && error.path ? REFUSED[String(error.code)]?.(error.path) : undefined;
+/**
+ * Whether the system could not start a program because it is not there. Node names the call `spawn`
+ * or `spawnSync`, then the program.
+ */
+const isMissingProgram = ({ code, syscall }: NodeJS.ErrnoException) =>
+  code === 'ENOENT' && syscall?.startsWith('spawn') === true;
 
-/** The exit code of a system error, or none for any other error. */
+/** Whether a program is named by its path, so the system does not look for it on the PATH. */
+const isPath = (program: string) => /[\\/]/.test(program);
+
+/** What is wrong with the path or the program that a system error is about, as a sentence, or none for any other error. */
+export function systemLine(error: Error): string | undefined {
+  if (!isSystemError(error) || !error.path) {
+    return undefined;
+  }
+  if (isMissingProgram(error) && !isPath(error.path)) {
+    return `The program ${error.path} is not installed or not on the PATH.`;
+  }
+  return REFUSED[String(error.code)]?.(error.path);
+}
+
+/**
+ * The exit code of a system error, or none for any other error. A program that is not there has
+ * none, since the command line does not name it.
+ */
 export const systemExit = (error: Error): ExitCode | undefined =>
-  isSystemError(error) ? REFUSED_EXIT[String(error.code)] : undefined;
+  isSystemError(error) && !isMissingProgram(error) ? REFUSED_EXIT[String(error.code)] : undefined;
