@@ -31,6 +31,12 @@ export interface CommandSays {
 export interface RunPart<Run> {
   /** Does the command, and gives back its exit code, or nothing when it did all it was told. */
   run?: Run;
+  /**
+   * Whether the command takes more words than its arguments, such as a list of files, or the
+   * options of another program after `--`. Its `run` reads each word in `args._`, and checks them.
+   * Any other command refuses a word that no argument takes.
+   */
+  takesMoreWords?: boolean;
   subCommands?: never;
 }
 
