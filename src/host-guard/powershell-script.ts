@@ -1,3 +1,5 @@
+import { readAt } from './read-at.ts';
+
 /** The switches PowerShell may take before `-Command`, which leave the script as it is. */
 const plainSwitches = new Set(['-noprofile', '-noninteractive']);
 
@@ -46,11 +48,8 @@ class ScriptReader {
 
   /** Reads what `pattern` matches here, if anything, and moves past it. */
   private read(pattern: RegExp): string | undefined {
-    pattern.lastIndex = this.at;
-    const found = pattern.exec(this.script)?.[0];
-    if (found !== undefined) {
-      this.at += found.length;
-    }
+    const found = readAt(pattern, this.script, this.at);
+    this.at += found?.length ?? 0;
     return found;
   }
 

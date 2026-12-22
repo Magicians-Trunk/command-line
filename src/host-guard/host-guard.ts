@@ -1,4 +1,4 @@
-import { win32 } from 'node:path';
+import { nameOf } from './name-of.ts';
 import { powershellCommands } from './powershell-script.ts';
 import { shellWords, unixCommands, unixShells } from './unix-shell.ts';
 import { windowsCommands, windowsShell } from './windows-shell.ts';
@@ -53,19 +53,9 @@ function powershellReachesTrust(args: string[]): boolean {
   );
 }
 
-/**
- * The name of the command `command`, by its path in either form, without `.exe` and in small
- * letters, since the file systems of macOS and Windows ignore case.
- */
-const nameOf = (command: string) =>
-  win32
-    .basename(command)
-    .replace(/\.exe$/i, '')
-    .toLowerCase();
-
 /** Whether a command in a shell's script reaches the host's trust, or the guard can't read it. */
 function scriptedReachesTrust(command: string[]): boolean {
-  const words = unwrapped(command, nameOf);
+  const words = unwrapped(command);
   return words === undefined || shellWords.has(words[0]!) || reachesTrust(words);
 }
 
@@ -146,7 +136,7 @@ export function standIn(command: string, commandArgs: string[]): string | undefi
   if (!tell) {
     return undefined;
   }
-  const words = unwrapped([command, ...commandArgs], nameOf);
+  const words = unwrapped([command, ...commandArgs]);
   if (words && !reachesTrust(words)) {
     return undefined;
   }

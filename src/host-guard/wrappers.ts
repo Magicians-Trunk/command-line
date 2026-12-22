@@ -1,3 +1,4 @@
+import { nameOf } from './name-of.ts';
 import { plainCommands } from './plain-script.ts';
 import { unixGrammar } from './unix-shell.ts';
 
@@ -182,18 +183,15 @@ function commandBehind(wrapper: Wrapper, args: string[]): string[] | undefined {
 
 /**
  * The words of the command that `words` runs, through each wrapper: `security list` for
- * `env nice security list`. `nameOf` gives the name of a command from its path. The words are empty
- * when nothing runs, and there are none when the options of a wrapper can't be read.
+ * `env nice security list`. The words are empty when nothing runs, and there are none when the
+ * options of a wrapper can't be read.
  */
-export function unwrapped(
-  words: string[],
-  nameOf: (command: string) => string,
-): string[] | undefined {
+export function unwrapped(words: string[]): string[] | undefined {
   const [command, ...args] = words;
   const wrapper = command === undefined ? undefined : wrappers.get(nameOf(command));
   if (wrapper === undefined) {
     return words;
   }
   const behind = commandBehind(wrapper, args);
-  return behind && unwrapped(behind, nameOf);
+  return behind && unwrapped(behind);
 }

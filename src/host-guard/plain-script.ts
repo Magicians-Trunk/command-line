@@ -1,3 +1,5 @@
+import { readAt } from './read-at.ts';
+
 /** How the text of a shell splits into commands, each as a pattern that matches in one place. */
 export interface PlainGrammar {
   /** One word, with its quoted parts. */
@@ -18,21 +20,19 @@ const quotes = /'([^']*)'|"([^"]*)"/g;
 export function plainCommands(script: string, grammar: PlainGrammar): string[][] | undefined {
   const commands: string[][] = [[]];
   let at = 0;
-  const read = (pattern: RegExp): string | undefined => {
-    pattern.lastIndex = at;
-    const found = pattern.exec(script)?.[0];
-    at += found?.length ?? 0;
-    return found;
-  };
   while (at < script.length) {
-    const word = read(grammar.word);
-    if (word !== undefined) {
-      commands.at(-1)!.push(word.replace(quotes, '$1$2'));
-    } else if (read(grammar.separators) !== undefined) {
-      commands.push([]);
-    } else if (read(grammar.blanks) === undefined) {
+    const word = readAt(grammar.word, script, at);
+    const between = word ?? readAt(grammar.separators, script, at);
+    const read = between ?? readAt(grammar.blanks, script, at);
+    if (read === undefined) {
       return undefined;
     }
+    if (word !== undefined) {
+      commands.at(-1)!.push(word.replace(quotes, '$1$2'));
+    } else if (between !== undefined) {
+      commands.push([]);
+    }
+    at += read.length;
   }
   return commands.filter((words) => words.length > 0);
 }
