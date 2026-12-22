@@ -34,8 +34,10 @@ export interface ToolAbout {
   /** The examples that each command's help gives, by its whole command line. */
   examples: Readonly<Record<string, readonly Example[]>>;
   /**
-   * Its own errors. The first whose class fits an error gives its exit code. A function gives them
-   * only when a command stops on an error, so their modules load only then.
+   * Its own errors. The first whose class fits an error gives its exit code. A `TypeError`,
+   * `RangeError`, `ReferenceError` or `SyntaxError` fits only a class that extends that built-in
+   * class. A function gives them only when a command stops on an error, so their modules load only
+   * then.
    */
   errors: Resolvable<readonly ToolError[]>;
   /** Where a person reports a bug in it. */

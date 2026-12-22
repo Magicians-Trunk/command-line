@@ -9,20 +9,25 @@ import { ownValue } from '../nearest/nearest.ts';
 import { systemLine } from './system-errors.ts';
 import type { Tool, ToolError } from '../tool/tool.ts';
 
+/** The classes of what JavaScript itself throws for code that is wrong. */
+const BUGS = [TypeError, RangeError, ReferenceError, SyntaxError];
+
+/** The built-in bug class that an error is of, or none. */
+const bugClassOf = (error: unknown) => BUGS.find((bug) => error instanceof bug);
+
 /**
  * The line that tells an error, or none for a bug, which stops as its code threw it, with its stack
  * trace. For what the tool and its command line refuse, it is their own message. For a path that the
  * system cannot read or write, or a program that it cannot start, it is what is wrong with it. A bug
  * is what JavaScript itself throws for code that is wrong: a `TypeError`, `RangeError`,
- * `ReferenceError` or `SyntaxError`. An error that a class of the tool's `own` errors fits is not a
- * bug. A thrown value that is not an error is a bug too.
+ * `ReferenceError` or `SyntaxError`. An error is not a bug when it fits a class of the tool's `own`
+ * errors that extends one of these four. A thrown value that is not an error is a bug too.
  */
-export function toldLine(error: unknown, own: readonly ToolError[] = []): string | undefined {
+export function toldLine(error: unknown, own: readonly ToolError[]): string | undefined {
   if (!(error instanceof Error)) {
     return undefined;
   }
-  const bugs = [TypeError, RangeError, ReferenceError, SyntaxError];
-  if (!known(error, own) && bugs.some((bug) => error instanceof bug)) {
+  if (bugClassOf(error) && !known(error, own)) {
     return undefined;
   }
   return systemLine(error) ?? error.message;
@@ -83,9 +88,16 @@ export function tell(command: string, told: Told, json: boolean): ExitCode {
   return exit;
 }
 
-/** The exit code of an error the tool knows, and the arguments and options it is about, or none. */
+/**
+ * The exit code of an error the tool knows, and the arguments and options it is about, or none. A
+ * listed class fits an error of a built-in bug class only when it extends that bug class.
+ */
 function known(error: unknown, own: readonly ToolError[]): Omit<ToolError, 'type'> | undefined {
-  return error instanceof UsageError ? error : own.find(({ type }) => error instanceof type);
+  if (error instanceof UsageError) {
+    return error;
+  }
+  const bug = bugClassOf(error);
+  return own.find(({ type }) => error instanceof type && (!bug || type.prototype instanceof bug));
 }
 
 /**
