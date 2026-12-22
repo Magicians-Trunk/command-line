@@ -1,11 +1,13 @@
 import { stripVTControlCharacters } from 'node:util';
+import type { ArgsDef, CommandContext } from 'citty';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { inheritedOptionNames, pinNote, pins } from '../../test/notes-tool.ts';
 import { defineCommand } from '../commands/commands.ts';
 import { EXIT } from '../exit-codes/exit-codes.ts';
 import { toolHelp } from '../help/help.ts';
-import { listed } from './input.ts';
+import { noInput } from '../questions/questions.ts';
+import { checkInput, listed } from './input.ts';
 import type { InputCommand } from './input.ts';
 import { runCommandLine } from '../run/run.ts';
 import type { Tool } from '../tool/tool.ts';
@@ -14,17 +16,20 @@ afterEach(() => {
   pins.length = 0;
 });
 
-/** What `pin-note` with these arguments wrote on stderr, and the exit code its run gave back. */
-async function ran(...rawArgs: string[]) {
+/** What `tool` with these arguments wrote on stderr, and the exit code its run gave back. */
+async function ranOf(tool: Tool, ...rawArgs: string[]) {
   const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   try {
-    const exit = await runCommandLine(pinNote, rawArgs);
+    const exit = await runCommandLine(tool, rawArgs);
     const stderr = err.mock.calls.map(([chunk]) => String(chunk)).join('');
     return { stderr, exit };
   } finally {
     err.mockRestore();
   }
 }
+
+/** What `pin-note` with these arguments wrote on stderr, and the exit code its run gave back. */
+const ran = (...rawArgs: string[]) => ranOf(pinNote, ...rawArgs);
 
 const hint = 'Run pin-note --help to see its arguments and options.\n';
 
@@ -101,6 +106,88 @@ describe('a command with the schema of its input', () => {
     const place = await ran('--title', 'Plans', '--count', '1', '--place', '"top"');
     expect(place.stderr.split('\n')[0]).toBe('--place takes an object, not top.');
     expect(pins).toEqual([]);
+  });
+});
+
+/** The arguments and options of `hang-note`, whose schema requires only the wall. */
+const hangArgs = {
+  note: { type: 'positional', description: 'The name of the note.' },
+  wall: { type: 'enum', options: ['north', 'south'], description: 'The wall.', required: true },
+  ...noInput,
+} satisfies ArgsDef;
+
+const hangInput = z.object({ note: z.string().optional(), wall: z.enum(['north', 'south']) });
+
+/** What `hang-note` hung. */
+const hung: unknown[] = [];
+
+/** `hang-note`: checks its whole input against its schema, and hangs the note. */
+function hangTheNote({ args }: CommandContext<typeof hangArgs>): void {
+  const { note, wall } = args;
+  hung.push(checkInput('hang-note', hangInput, { note, wall }, hangArgs));
+}
+
+const hangCommand: InputCommand<typeof hangArgs> = {
+  ...defineCommand({
+    meta: { description: 'Hang a note.' },
+    args: hangArgs,
+    run: hangTheNote,
+  }),
+  input: hangInput,
+};
+
+/** `hang-note` as a tool of one command, and as a command of a tool. */
+const hanging: [line: string, tool: Tool, name: readonly string[]][] = [
+  [
+    'hang-note',
+    {
+      name: 'hang-note',
+      description: 'Hang a note.',
+      groups: [],
+      command: hangCommand,
+      examples: {},
+      errors: [],
+    },
+    [],
+  ],
+  [
+    'notes hang',
+    {
+      name: 'notes',
+      description: 'Hang notes.',
+      groups: [{ title: 'Hang', commands: { hang: hangCommand } }],
+      examples: {},
+      errors: [],
+    },
+    ['hang'],
+  ],
+];
+
+describe.each(hanging)('%s, whose args and schema differ', (line, tool, name) => {
+  afterEach(() => {
+    hung.length = 0;
+  });
+
+  it('runs without an argument that the schema makes optional', async () => {
+    expect(await ranOf(tool, ...name, '--wall', 'north')).toEqual({ stderr: '', exit: EXIT.done });
+    expect(await ranOf(tool, ...name, '--wall', 'north', '--no-input')).toEqual({
+      stderr: '',
+      exit: EXIT.done,
+    });
+    expect(hung).toEqual([{ wall: 'north' }, { wall: 'north' }]);
+  });
+
+  it('tells a value that the schema refuses, or requires, as a usage error of the schema', async () => {
+    const help = `\n\n  --wall  The wall.\n\nRun ${line} --help to see its arguments and options.\n`;
+    expect(await ranOf(tool, ...name, '--wall', 'nort')).toEqual({
+      stderr: `--wall takes north or south, not nort. The nearest value is north.${help}`,
+      exit: EXIT.usage,
+    });
+    expect(await ranOf(tool, ...name)).toEqual({
+      stderr: `hang-note needs --wall.${help}`,
+      exit: EXIT.usage,
+    });
+    expect(hung).toEqual([]);
   });
 });
 

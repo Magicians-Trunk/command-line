@@ -23,7 +23,7 @@ export interface CommandWords {
  * Every argument and option a command takes, as the parser reads them when it requires none and
  * checks no value.
  */
-const unchecked = (args: ArgsDef): ArgsDef =>
+export const unchecked = (args: ArgsDef): ArgsDef =>
   Object.fromEntries(
     Object.entries(args).map(([key, arg]) => [
       key,

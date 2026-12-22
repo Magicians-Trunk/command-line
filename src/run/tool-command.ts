@@ -1,11 +1,13 @@
 /** A tool's whole command line as one citty command, whose run keeps its exit code. */
 import { parseArgs } from 'citty';
 import type { ArgsDef, CommandContext, CommandDef, SubCommandsDef } from 'citty';
+import { unchecked } from './arguments.ts';
 import { argsOf } from '../commands/command-args.ts';
 import { argsBeforeEnd, resolve, runOf } from '../commands/commands.ts';
 import type { Commands, ToolCommand, ToolRun } from '../commands/commands.ts';
 import { EXIT } from '../exit-codes/exit-codes.ts';
 import type { ExitCode } from '../exit-codes/exit-codes.ts';
+import { inputOf } from '../input/input.ts';
 import { unknownOption } from './options.ts';
 import { asksNoInput } from '../questions/questions.ts';
 import { tell, toldOf } from '../errors/told.ts';
@@ -87,6 +89,14 @@ function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended:
 }
 
 /**
+ * `command` as the parser reads it. The schema of a command's input alone decides what the command
+ * requires and which values it takes. So for a command with one, the parser requires nothing and
+ * checks no value.
+ */
+const asParsed = <Def extends ToolCommand>(command: Def): Def =>
+  inputOf(command) ? { ...command, args: async () => unchecked(await argsOf(command)) } : command;
+
+/**
  * Names each command by its whole command line, `above` and its own name, so its usage says how to
  * run it. The `run` of each command is {@link guarded}. Each command names its subcommands under it.
  * A command loads only when a command line or a help reaches it.
@@ -97,7 +107,7 @@ function named(tool: Tool, commands: Commands, above: string, ended: Ended): Sub
       key,
       async (): Promise<CommandDef> => {
         const command = `${above} ${key}`;
-        const def: ToolCommand = await resolve(sub);
+        const def = asParsed(await resolve(sub));
         const meta = { ...(await resolve(def.meta)), name: command };
         const subCommands = await resolve(def.subCommands);
         const run = runOf(def);
@@ -117,7 +127,8 @@ function named(tool: Tool, commands: Commands, above: string, ended: Ended): Sub
  * help groups under it. A run of it keeps the exit code of its command in `ended`.
  */
 export function commandKeeping(tool: Tool, ended: Ended): CommandDef {
-  const { command = {}, groups, name, description } = tool;
+  const { groups, name, description } = tool;
+  const command = asParsed(tool.command ?? {});
   const run = runOf(command);
   return {
     ...command,
