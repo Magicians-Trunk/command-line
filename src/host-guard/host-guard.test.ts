@@ -35,12 +35,84 @@ describe('a guarded run', () => {
     expect(standIn('kubectl', ['version'])).toBeUndefined();
   });
 
-  it.each(['security', 'tmutil', 'secret-tool', 'sudo', 'osascript', 'launchctl', 'certutil'])(
-    'refuses %s',
-    (tool) => {
-      expect(() => standIn(tool, ['list'])).toThrow(HostRefused);
-    },
-  );
+  it.each([
+    'security',
+    'tmutil',
+    'secret-tool',
+    'cmdkey',
+    'sudo',
+    'su',
+    'doas',
+    'pkexec',
+    'runas',
+    'osascript',
+    'launchctl',
+    'certutil',
+    'update-ca-certificates',
+    'update-ca-trust',
+    'trust',
+  ])('refuses %s', (tool) => {
+    expect(() => standIn(tool, ['list'])).toThrow(HostRefused);
+  });
+
+  it("has no stand-in for the help of Linux's trust store commands", () => {
+    expect(standIn('update-ca-certificates', ['--help'])).toBeUndefined();
+    expect(() => standIn('update-ca-certificates', ['--fresh', '--help'])).toThrow(HostRefused);
+  });
+
+  it.each([
+    ['sh', ['-c', 'security list']],
+    ['/bin/bash', ['-lc', 'cd /tmp && FOO=bar /usr/bin/security list']],
+    ['bash', ['-euo', 'pipefail', '-c', 'true; env security list']],
+    ['bash', ['--login', '-c', '--', "'security' list"]],
+    ['zsh', ['-c', 'echo =sudo']],
+    ['sh', ['-c', '- x', 'security list', '-c']],
+    ['sh', ['-c', "sh -c 'cmdkey /list'"]],
+    ['sh', ['-c', 'eval "security list"']],
+    ['sh', ['-c', 'env --unheard-of x']],
+    ['sh', ['-c', '$TOOL list']],
+    ['sh', ['-c', 'kubectl version > out.txt']],
+    ['sh', ['-c']],
+    ['sh', ['install.sh']],
+    ['bash', ['-s']],
+    ['zsh', []],
+    ['fish', ['-c', 'true', '-c', 'security list']],
+    ['fish', ['-csu', 'true']],
+    ['cmd.exe', ['/c', 'certutil -store']],
+    ['cmd', ['/d', '/s/c', 'certutil', '-store']],
+    ['cmd', ['/ccertutil -store']],
+    ['cmd', ['/c', 'echo a&certutil,-store']],
+    ['cmd', ['/c', 'certutil/store']],
+    ['cmd', ['/c', 'certutil -store', 'Root']],
+    ['cmd', ['/c', 'start', '', '/b', 'certutil', '-store']],
+    ['cmd', ['/c', 'if exist x certutil -store']],
+    ['cmd', ['/c', '@certutil -store']],
+    ['cmd', ['/c', 'cert^util -store']],
+    ['cmd', ['/k', 'cmd /c certutil']],
+    ['cmd', []],
+    ['env', ['-S', 'security list']],
+    ['env', ['-iSsecurity list']],
+    ['env', ['--split-string=-i A=b security', 'list']],
+    ['env', ['--split-string', 'sh -c', 'security list']],
+    ['env', ['-S', '${TOOL} list']],
+    ['env', ['-S', 'kubectl; security list']],
+  ])('refuses %s %j, which reaches the host or hides what it runs', (shell, args) => {
+    expect(() => standIn(shell, args)).toThrow(HostRefused);
+  });
+
+  it.each([
+    ['sh', ['-c', 'true']],
+    ['bash', ['-c', 'command -v security; echo "not a security tool"\n']],
+    ['sh', ['-c', 'HOME=/tmp']],
+    ['bash', ['--version']],
+    ['sh', ['--help']],
+    ['cmd', ['/c', 'start', '', 'C:\\Program Files\\Docker\\Docker Desktop.exe']],
+    ['cmd', ['/c', 'echo security & ver']],
+    ['env', ['-S', 'kubectl get security']],
+    ['env', ['-S']],
+  ])('has no stand-in for %s %j, whose script leaves the host alone', (shell, args) => {
+    expect(standIn(shell, args)).toBeUndefined();
+  });
 
   it("answers Homebrew's version, by its full path too", () => {
     expect(standIn('/opt/homebrew/bin/brew', ['--version'])).toBe('Homebrew (stand-in)');
@@ -104,6 +176,7 @@ describe('a guarded run', () => {
       HostRefused,
     );
     expect(standIn('env', ['brew', '--version'])).toBe('Homebrew (stand-in)');
+    expect(standIn('env', ['-S', 'brew --version'])).toBe('Homebrew (stand-in)');
     expect(standIn('env', ['security', 'add-trusted-cert', 'ca.pem'])).toBe('');
     expect(told).toEqual(["Left this host's trust store alone: security add-trusted-cert ca.pem"]);
   });

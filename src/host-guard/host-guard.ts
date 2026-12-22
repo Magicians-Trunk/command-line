@@ -1,5 +1,7 @@
 import { win32 } from 'node:path';
 import { powershellCommands } from './powershell-script.ts';
+import { shellWords, unixCommands, unixShells } from './unix-shell.ts';
+import { windowsCommands, windowsShell } from './windows-shell.ts';
 import { unwrapped } from './wrappers.ts';
 
 /**
@@ -11,13 +13,21 @@ const trustCommands = new Set([
   'security',
   'tmutil',
   'secret-tool',
+  'cmdkey',
   'sudo',
+  'su',
+  'doas',
+  'pkexec',
+  'runas',
   'osascript',
   'launchctl',
   'brew',
   'winget',
   'certutil',
 ]);
+
+/** The Linux commands that change the trust store. With only `--help`, each one changes nothing. */
+const linuxTrustStore = new Set(['update-ca-certificates', 'update-ca-trust', 'trust']);
 
 /** The names that start PowerShell. */
 const powershellNames = new Set(['powershell', 'pwsh']);
@@ -53,9 +63,33 @@ const nameOf = (command: string) =>
     .replace(/\.exe$/i, '')
     .toLowerCase();
 
-/** Whether `name args` reaches the host's trust. */
-const reachesTrust = (name: string, args: string[]) =>
-  trustCommands.has(name) || (powershellNames.has(name) && powershellReachesTrust(args));
+/** Whether a command in a shell's script reaches the host's trust, or the guard can't read it. */
+function scriptedReachesTrust(command: string[]): boolean {
+  const words = unwrapped(command, nameOf);
+  return words === undefined || shellWords.has(words[0]!) || reachesTrust(words);
+}
+
+/** Whether one of a shell's commands reaches the host's trust, or the guard can't read them. */
+const shellReachesTrust = (commands: string[][] | undefined): boolean =>
+  commands === undefined || commands.some(scriptedReachesTrust);
+
+/** Whether the command `words` reaches the host's trust, or runs a script that the guard can't read. */
+function reachesTrust([command = '', ...args]: string[]): boolean {
+  const name = nameOf(command);
+  if (powershellNames.has(name)) {
+    return powershellReachesTrust(args);
+  }
+  if (unixShells.has(name)) {
+    return shellReachesTrust(unixCommands(name, args));
+  }
+  if (name === windowsShell) {
+    return shellReachesTrust(windowsCommands(args));
+  }
+  if (linuxTrustStore.has(name)) {
+    return args.join(' ') !== '--help';
+  }
+  return trustCommands.has(name);
+}
 
 /** The host-trust actions a guarded run answers as done without doing them, and what they change. */
 const stubbed: [RegExp, string][] = [
@@ -96,7 +130,8 @@ export function refuseOnHost(what: string): void {
  * The stand-in's answer for `command`, in a guarded run: `brew --version`, `winget --version`,
  * trusting or removing a certificate, and keeping a folder out of Time Machine, which change
  * nothing. The stand-in refuses every other host-trust command, and every PowerShell script that
- * runs more than the harmless commands. It reads the command's name in any case, and looks through
+ * runs more than the harmless commands. It refuses a shell whose script runs a host-trust command, or
+ * whose script it can't read. It reads the command's name in any case, and looks through
  * each wrapper to the command that it runs. It refuses a wrapper with an option that it can't read.
  * Outside a guarded run, or for any other command, there is none.
  */
@@ -105,12 +140,11 @@ export function standIn(command: string, commandArgs: string[]): string | undefi
     return undefined;
   }
   const words = unwrapped([command, ...commandArgs], nameOf);
-  const [ran, ...args] = words ?? [command, ...commandArgs];
-  const name = ran === undefined ? '' : nameOf(ran);
-  if (words && !reachesTrust(name, args)) {
+  if (words && !reachesTrust(words)) {
     return undefined;
   }
-  const line = [name, ...args].join(' ');
+  const [ran = command, ...args] = words ?? [command, ...commandArgs];
+  const line = [nameOf(ran), ...args].join(' ');
   const version = versions.get(line);
   if (version !== undefined) {
     return version;

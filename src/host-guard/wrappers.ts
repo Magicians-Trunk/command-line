@@ -1,3 +1,6 @@
+import { plainCommands } from './plain-script.ts';
+import { unixGrammar } from './unix-shell.ts';
+
 /** The options of a wrapper, as macOS and GNU document them, and what it takes before its command. */
 interface Wrapper {
   /** The letters of the options with no value, such as `i` for `env -i`. */
@@ -12,6 +15,8 @@ interface Wrapper {
   longValues?: string[];
   /** Options that are no letters and no long names, such as `-arm64`. */
   others?: RegExp;
+  /** The option whose value holds more words of the wrapper's own command line, such as `env -S`. */
+  splits?: RegExp;
   /** Whether assignments, such as `HOME=/tmp`, go before the command. */
   assignments?: boolean;
   /** How many words go before the command, such as the duration of `timeout`. */
@@ -36,6 +41,7 @@ const wrappers = new Map<string, Wrapper>([
       ],
       longValues: ['unset', 'chdir', 'argv0'],
       others: /^-$/,
+      splits: /^(?:-[i0v]*S|--split-string(?:=|$))(.*)$/s,
       assignments: true,
     },
   ],
@@ -128,6 +134,17 @@ function optionOf(wrapper: Wrapper, word: string): Option {
   return at === letters.length - 1 ? 'takes the next word' : 'flag';
 }
 
+/**
+ * The words after an option that splits its value into words, with those words before them. `value`
+ * is the part of the value in the option's own word, and `after` the words after it. There are none
+ * when the value is more than plain words.
+ */
+function withSplit(value: string, after: string[]): string[] | undefined {
+  const [text = '', ...rest] = value === '' ? after : [value, ...after];
+  const commands = plainCommands(text, unixGrammar);
+  return commands && commands.length <= 1 ? [...commands.flat(), ...rest] : undefined;
+}
+
 /** The words from the command on, past the assignments and the operands before it. */
 function fromCommand({ assignments, operands = 0 }: Wrapper, words: string[]): string[] {
   const command = assignments ? words.findIndex((word) => !word.includes('=')) : operands;
@@ -145,6 +162,11 @@ function commandBehind(wrapper: Wrapper, args: string[]): string[] | undefined {
     const after = rest.slice(1);
     if (word === '--') {
       return fromCommand(wrapper, after);
+    }
+    const value = wrapper.splits?.exec(word)?.[1];
+    if (value !== undefined) {
+      const split = withSplit(value, after);
+      return split && commandBehind(wrapper, split);
     }
     const option = optionOf(wrapper, word);
     if (option === 'unknown') {
