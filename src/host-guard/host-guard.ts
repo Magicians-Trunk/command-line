@@ -1,5 +1,8 @@
-import { win32 } from 'node:path';
-import { powershellCommands } from './powershell-script.ts';
+import { nameOf } from './name-of.ts';
+import { powershellCommands, powershellNames } from './powershell-script.ts';
+import { shellWords, unixCommands, unixShells } from './unix-shell.ts';
+import { windowsCommands, windowsShell } from './windows-shell.ts';
+import { unwrapped } from './wrappers.ts';
 
 /**
  * The host commands that reach the host's trust: its keychain and trust store, the administrator,
@@ -10,7 +13,12 @@ const trustCommands = new Set([
   'security',
   'tmutil',
   'secret-tool',
+  'cmdkey',
   'sudo',
+  'su',
+  'doas',
+  'pkexec',
+  'runas',
   'osascript',
   'launchctl',
   'brew',
@@ -18,26 +26,8 @@ const trustCommands = new Set([
   'certutil',
 ]);
 
-/** The names that start PowerShell. */
-const powershellNames = new Set(['powershell', 'pwsh']);
-
-/**
- * The commands that run the command in their arguments, such as `env security`. The guard looks
- * through each one to the command that it runs.
- */
-const wrappers = new Set([
-  'env',
-  'nohup',
-  'nice',
-  'time',
-  'timeout',
-  'caffeinate',
-  'arch',
-  'xargs',
-  'stdbuf',
-  'command',
-  'exec',
-]);
+/** The Linux commands that change the trust store. With only `--help`, each one changes nothing. */
+const linuxTrustStore = new Set(['update-ca-certificates', 'update-ca-trust', 'trust']);
 
 /**
  * The PowerShell commands a guarded run lets a script run: they read the host's ports and
@@ -60,33 +50,33 @@ function powershellReachesTrust(args: string[]): boolean {
   );
 }
 
-/**
- * The name of the command `command`, by its path in either form, without `.exe` and in small
- * letters, since the file systems of macOS and Windows ignore case.
- */
-const nameOf = (command: string) =>
-  win32
-    .basename(command)
-    .replace(/\.exe$/i, '')
-    .toLowerCase();
-
-/** Whether the guard knows the command `name`: a host-trust command, PowerShell or a wrapper. */
-const known = (name: string) =>
-  trustCommands.has(name) || powershellNames.has(name) || wrappers.has(name);
-
-/**
- * The command that `name args` runs, as its name and arguments. For a wrapper, that is the first
- * argument that the guard knows, with the arguments after it. For each other command, and for a
- * wrapper with no such argument, that is `name args` itself.
- */
-function unwrapped(name: string, args: string[]): [string, string[]] {
-  const at = wrappers.has(name) ? args.findIndex((arg) => known(nameOf(arg))) : -1;
-  return at === -1 ? [name, args] : unwrapped(nameOf(args[at]!), args.slice(at + 1));
+/** Whether a command in a shell's script reaches the host's trust, or the guard can't read it. */
+function scriptedReachesTrust(command: string[]): boolean {
+  const words = unwrapped(command);
+  return words === undefined || shellWords.has(words[0]!) || reachesTrust(words);
 }
 
-/** Whether `name args` reaches the host's trust. */
-const reachesTrust = (name: string, args: string[]) =>
-  trustCommands.has(name) || (powershellNames.has(name) && powershellReachesTrust(args));
+/** Whether one of a shell's commands reaches the host's trust, or the guard can't read them. */
+const shellReachesTrust = (commands: string[][] | undefined): boolean =>
+  commands === undefined || commands.some(scriptedReachesTrust);
+
+/** Whether the command `words` reaches the host's trust, or runs a script that the guard can't read. */
+function reachesTrust([command = '', ...args]: string[]): boolean {
+  const name = nameOf(command);
+  if (powershellNames.has(name)) {
+    return powershellReachesTrust(args);
+  }
+  if (unixShells.has(name)) {
+    return shellReachesTrust(unixCommands(name, args));
+  }
+  if (name === windowsShell) {
+    return shellReachesTrust(windowsCommands(args));
+  }
+  if (linuxTrustStore.has(name)) {
+    return args.join(' ') !== '--help';
+  }
+  return trustCommands.has(name);
+}
 
 /** The host-trust actions a guarded run answers as done without doing them, and what they change. */
 const stubbed: [RegExp, string][] = [
@@ -99,6 +89,16 @@ const versions = new Map([
   ['brew --version', 'Homebrew (stand-in)'],
   ['winget --version', 'winget (stand-in)'],
 ]);
+
+/**
+ * The command `name args` as a refusal names it: its name and its first argument, up to a blank or an
+ * equals sign. A Windows switch, such as `/pass:example`, also ends at its colon. The rest can hold a
+ * password.
+ */
+const shownInRefusal = (name: string, [first]: string[]) =>
+  first === undefined
+    ? name
+    : `${name} ${first.split(first.startsWith('/') ? /[\s=:]/ : /[\s=]/, 1)[0]!}`;
 
 let tell: ((message: string) => void) | undefined;
 
@@ -127,14 +127,21 @@ export function refuseOnHost(what: string): void {
  * The stand-in's answer for `command`, in a guarded run: `brew --version`, `winget --version`,
  * trusting or removing a certificate, and keeping a folder out of Time Machine, which change
  * nothing. The stand-in refuses every other host-trust command, and every PowerShell script that
- * runs more than the harmless commands. It reads the command's name in any case, and looks through each wrapper to
- * the command that it runs. Outside a guarded run, or for any other command, there is none.
+ * runs more than the harmless commands. It refuses a shell whose script runs a host-trust command, or
+ * whose script it can't read. It reads the command's name in any case, and looks through
+ * each wrapper to the command that it runs. It refuses a wrapper with an option that it can't read.
+ * Outside a guarded run, or for any other command, there is none.
  */
 export function standIn(command: string, commandArgs: string[]): string | undefined {
-  const [name, args] = unwrapped(nameOf(command), commandArgs);
-  if (!tell || !reachesTrust(name, args)) {
+  if (!tell) {
     return undefined;
   }
+  const words = unwrapped([command, ...commandArgs]);
+  if (words && !reachesTrust(words)) {
+    return undefined;
+  }
+  const [ran = command, ...args] = words ?? [command, ...commandArgs];
+  const name = nameOf(ran);
   const line = [name, ...args].join(' ');
   const version = versions.get(line);
   if (version !== undefined) {
@@ -142,7 +149,7 @@ export function standIn(command: string, commandArgs: string[]): string | undefi
   }
   const changes = stubbed.find(([action]) => action.test(line))?.[1];
   if (changes === undefined) {
-    refuseOnHost(line);
+    refuseOnHost(shownInRefusal(name, args));
   }
   tell(`Left this host's ${changes} alone: ${line}`);
   return '';

@@ -395,7 +395,6 @@ describe('a wrong command line', () => {
     expect((await ran(['--version', 'read', 'Plans'])).stdout).toBe('Note Plans\n');
     expect((await ran(['--version', '--help'])).stdout).toMatch(/^notes: Read and change notes\./);
     expect((await ran(['--', 'read', 'Plans'])).stdout).toBe('Note Plans\n');
-    expect((await ran(['--', '--nope', 'read', 'Plans'])).stderr).toBe('');
   });
 });
 

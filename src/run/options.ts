@@ -1,29 +1,56 @@
-import type { ArgsDef } from 'citty';
+import type { ArgDef, ArgsDef } from 'citty';
+import { takesValue } from './arguments.ts';
 import { argsBeforeEnd } from '../commands/commands.ts';
 import { UsageError } from '../errors/errors.ts';
 import { nearestSentence } from '../nearest/nearest.ts';
 
-/** Every name the command line takes for an option: its key, kebab and camel case, and aliases. */
-export function optionNames(args: ArgsDef): { long: Set<string>; short: Set<string> } {
-  const long = new Set(['help']);
-  const short = new Set(['h']);
-  for (const [key, arg] of Object.entries(args)) {
-    if (arg.type === 'positional') {
-      continue;
-    }
-    const camel = key.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
-    const kebab = key.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-    for (const each of new Set([key, camel, kebab])) {
-      long.add(each);
-      if (arg.type === 'boolean') {
-        long.add(`no-${each}`);
-      }
-    }
-    for (const alias of [('alias' in arg ? arg.alias : undefined) ?? []].flat()) {
-      (alias.length === 1 ? short : long).add(alias);
-    }
-  }
-  return { long, short };
+/** The names of options, as a command line writes them: after `--`, or one letter after `-`. */
+interface OptionNames {
+  long: Set<string>;
+  short: Set<string>;
+  /** Each of `short` that takes a value. */
+  taking: Set<string>;
+}
+
+/** Every name the command line takes for the option `key`: its key, kebab and camel case, and aliases. */
+export function namesOf(key: string, arg: ArgDef): OptionNames {
+  const camel = key.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  const kebab = key.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  const names = [...new Set([key, camel, kebab])];
+  const aliases = [('alias' in arg ? arg.alias : undefined) ?? []].flat();
+  const short = new Set(aliases.filter((alias) => alias.length === 1));
+  return {
+    long: new Set([
+      ...names,
+      ...(arg.type === 'boolean' ? names.map((each) => `no-${each}`) : []),
+      ...aliases.filter((alias) => alias.length > 1),
+    ]),
+    short,
+    taking: takesValue(arg) ? short : new Set(),
+  };
+}
+
+/** Every name the command line takes for an option of `args`, and for the help. */
+export function optionNames(args: ArgsDef): OptionNames {
+  const options = Object.entries(args)
+    .filter(([, arg]) => arg.type !== 'positional')
+    .map(([key, arg]) => namesOf(key, arg));
+  return {
+    long: new Set(['help', ...options.flatMap(({ long }) => [...long])]),
+    short: new Set(['h', ...options.flatMap(({ short }) => [...short])]),
+    taking: new Set(options.flatMap(({ taking }) => [...taking])),
+  };
+}
+
+/**
+ * The names of the short options that `arg` groups, such as `j` and `w` in `-jw5`, and the text after
+ * them. A name is an ASCII letter, or another character that is an alias.
+ */
+function shortGroup(arg: string, { short }: OptionNames): { names: string[]; after: string } {
+  const all = /^-(?!-)/.test(arg) ? arg.slice(1).split('') : [];
+  const end = all.findIndex((each) => !/[a-zA-Z]/.test(each) && !short.has(each));
+  const names = end === -1 ? all : all.slice(0, end);
+  return { names, after: arg.slice(1 + names.length) };
 }
 
 /**
@@ -31,14 +58,31 @@ export function optionNames(args: ArgsDef): { long: Set<string>; short: Set<stri
  * long option, that is the word before any `=`. For short options, it is the whole word, since a
  * value that starts with `-`, such as `-zebra`, reads as short options too.
  */
-function notTaken(arg: string, { long, short }: ReturnType<typeof optionNames>) {
+function notTaken(arg: string, names: OptionNames): string | undefined {
+  if (arg.startsWith('--=')) {
+    return arg;
+  }
   const given = /^--([^=]+)/.exec(arg)?.[1];
   if (given !== undefined) {
-    return long.has(given) ? undefined : `--${given}`;
+    return names.long.has(given) ? undefined : `--${given}`;
   }
-  const letters = /^-([a-zA-Z]+)/.exec(arg)?.[1] ?? '';
-  // A short option is one ASCII letter.
-  return letters.split('').every((each) => short.has(each)) ? undefined : arg;
+  return shortGroup(arg, names).names.every((each) => names.short.has(each)) ? undefined : arg;
+}
+
+/**
+ * What to say when `arg` gives a value to an option that takes none, or nothing: a `--no-` form, or a
+ * group of short options where none takes a value. The parser drops such a value.
+ */
+function valueNotTaken(arg: string, names: OptionNames): string | undefined {
+  const [, negated, given] = /^(--no-[^=]*)(=.*)$/s.exec(arg) ?? [];
+  if (negated !== undefined) {
+    return `${negated} takes no value. Leave out ${given}.`;
+  }
+  const { names: letters, after } = shortGroup(arg, names);
+  if (letters.length === 0 || after === '' || letters.some((each) => names.taking.has(each))) {
+    return undefined;
+  }
+  return `-${letters.at(-1)} takes no value. Leave out ${after}.`;
 }
 
 /** A word that a person writes as the name of an option: `--` and a name, or `-` and one letter. */
@@ -59,6 +103,28 @@ function noOption(command: string, word: string, options: readonly string[]): st
 }
 
 /**
+ * What to say of the first wrong option in `rawArgs`, the words that a command line gives `command`,
+ * or nothing. It is an option that is not in `names`, with the nearest of `options`, or an option
+ * with a value that it does not take.
+ */
+function wrongOption(
+  command: string,
+  rawArgs: readonly string[],
+  names: OptionNames,
+  options: readonly string[],
+): string | undefined {
+  for (const arg of argsBeforeEnd(rawArgs)) {
+    const unknown = notTaken(arg, names);
+    const wrong =
+      unknown === undefined ? valueNotTaken(arg, names) : noOption(command, unknown, options);
+    if (wrong !== undefined) {
+      return wrong;
+    }
+  }
+  return undefined;
+}
+
+/**
  * What to say when `command`, the tool or a command group, does not have an option in `rawArgs`, the
  * words before a command's name. It names the first option that is not in `options`, and the nearest
  * that is. None when `options` has each one.
@@ -68,36 +134,30 @@ export function unknownGroupOption(
   rawArgs: readonly string[],
   options: readonly string[],
 ): string | undefined {
-  const names = { long: new Set(options), short: new Set(['h']) };
-  const unknown = argsBeforeEnd(rawArgs)
-    .map((arg) => notTaken(arg, names))
-    .find((each) => each !== undefined);
-  if (unknown === undefined) {
-    return undefined;
+  const names = { long: new Set(options), short: new Set(['h']), taking: new Set<string>() };
+  const forms = options.map((each) => `--${each}`);
+  const wrong = wrongOption(command, rawArgs, names, forms);
+  if (wrong !== undefined) {
+    return wrong;
   }
-  return noOption(
-    command,
-    unknown,
-    options.map((each) => `--${each}`),
-  );
+  const dashed = argsBeforeEnd(rawArgs).find((word) => isDashed(word, names));
+  return dashed === undefined ? undefined : `${command} has no option ${dashed}.`;
 }
 
+/** Whether `word` starts with `-` and names no option, such as `-5`. The parser drops such a word. */
+export const isDashed = (word: string, names: OptionNames): boolean =>
+  /^-[^-]/.test(word) && shortGroup(word, names).names.length === 0;
+
 /**
- * The first option on a command line that the command does not take, as a usage error with the
- * nearest option it does take. Without this, the parser keeps the option and the command ignores
- * it. Then a mistyped option changes nothing, and the command still succeeds.
+ * The first wrong option on a command line, as a usage error: one that the command does not take,
+ * with the nearest option it does take, or one with a value that it does not take. Without this, the
+ * parser keeps the option and the command ignores it. Then a mistyped option changes nothing, and
+ * the command still succeeds.
  */
 export function unknownOption(command: string, rawArgs: readonly string[], args: ArgsDef) {
-  const names = optionNames(args);
-  for (const arg of argsBeforeEnd(rawArgs)) {
-    const unknown = notTaken(arg, names);
-    if (unknown === undefined) {
-      continue;
-    }
-    const options = Object.entries(args)
-      .filter(([, def]) => def.type !== 'positional')
-      .map(([key]) => `--${key}`);
-    return new UsageError(noOption(command, unknown, options), []);
-  }
-  return undefined;
+  const options = Object.entries(args)
+    .filter(([, def]) => def.type !== 'positional')
+    .map(([key]) => `--${key}`);
+  const wrong = wrongOption(command, rawArgs, optionNames(args), options);
+  return wrong === undefined ? undefined : new UsageError(wrong, []);
 }

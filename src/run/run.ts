@@ -11,11 +11,12 @@ import { helpText, hidesCommands, toolHelp } from '../help/help.ts';
 import { inputOf } from '../input/input.ts';
 import type { HelpStream } from '../help/help.ts';
 import { nearestSentence, ownValue } from '../nearest/nearest.ts';
-import { unknownGroupOption, unknownOption } from './options.ts';
+import { unknownGroupOption } from './options.ts';
 import { tell, tellBug, tellJson, toldOf } from '../errors/told.ts';
 import { asksJson, commandKeeping, ownErrors, OwnErrorsNotLoaded } from './tool-command.ts';
 import type { Ended } from './tool-command.ts';
 import type { Tool } from '../tool/tool.ts';
+import { wrongWords } from './words.ts';
 
 /**
  * A tool's whole command line, as one command: the tool's own command, with the commands of its
@@ -38,10 +39,8 @@ interface Found {
   name: string;
   /** The name of each command on the way to it, from the tool down. */
   names: readonly string[];
-  /** The words after its name. */
+  /** The words after its name. They start with `--` when its name comes after one. */
   rest: readonly string[];
-  /** Whether a command on the way to it, the tool and the command included, has a setup. */
-  setUp: boolean;
   /** The words before the name of a command, by the command line of the command group they follow. */
   leading: { name: string; args: readonly string[] }[];
   /** A name the command line gives where `def`, a command group, has no command of that name. */
@@ -49,9 +48,18 @@ interface Found {
 }
 
 /**
- * The command `rawArgs` names, down its command groups. A command group takes no options of its
- * own, so its command is its first word that is not an option.
+ * The place in `rest` of the name of a command, or -1. A command group takes no options of its own,
+ * so the name is the first word that is not an option. Nothing after `--` is an option, so there the
+ * name is the first word.
  */
+function nameAt(rest: readonly string[]): number {
+  const before = argsBeforeEnd(rest);
+  const at = before.findIndex((arg) => !arg.startsWith('-'));
+  const afterEnd = before.length + 1;
+  return at === -1 && afterEnd < rest.length ? afterEnd : at;
+}
+
+/** The command `rawArgs` names, down its command groups. */
 async function commandAt(
   command: CommandDef,
   name: string,
@@ -62,25 +70,24 @@ async function commandAt(
   let rest = rawArgs;
   const leading: Found['leading'] = [];
   const names: string[] = [];
-  let setUp = command.setup !== undefined;
   for (;;) {
     const subCommands = await resolve(def.subCommands);
-    const at = rest.findIndex((arg) => !arg.startsWith('-'));
+    const at = nameAt(rest);
     if (!subCommands || at === -1) {
-      return { def, name: above, names, rest, leading, setUp };
+      return { def, name: above, names, rest, leading };
     }
     const key = rest[at]!;
     const sub = ownValue(subCommands, key);
     if (!sub) {
       const unknown = { above, name: key, has: Object.keys(subCommands) };
-      return { def, name: above, names, rest, leading, setUp, unknown };
+      return { def, name: above, names, rest, leading, unknown };
     }
-    leading.push({ name: above, args: rest.slice(0, at) });
+    const before = argsBeforeEnd(rest.slice(0, at));
+    leading.push({ name: above, args: before });
     names.push(key);
     def = await resolve(sub);
-    setUp ||= def.setup !== undefined;
     above = `${above} ${key}`;
-    rest = rest.slice(at + 1);
+    rest = [...(before.length < at ? ['--'] : []), ...rest.slice(at + 1)];
   }
 }
 
@@ -177,9 +184,10 @@ async function tellStopped(
  * Runs a tool's command line `rawArgs`: the version, a command's help, or the command. It gives
  * back the exit code of the run, and sets no exit code of the process: only the tool's bin does
  * that. These are usage errors: a command that is not there, and an option before its name that
- * the tool does not have. A command group with no command, and an absent argument or option, are
- * too. A command or a help that cannot load what it needs is a bug. An error that the version
- * function throws is told as the error of a command is.
+ * the tool does not have. A command group with no command, an absent argument or option, an option
+ * with no value, and a word that no argument takes, are too. A command or a help that cannot load
+ * what it needs is a bug. An error that the version function throws is told as the error of a
+ * command is.
  */
 export async function runCommandLine(tool: Tool, rawArgs: readonly string[]): Promise<ExitCode> {
   if (tool.tellVersion && asksVersion(rawArgs)) {
@@ -210,15 +218,9 @@ interface Refusal {
 /**
  * Why the command that `found` names cannot run, or nothing when it can: an option before the name
  * of a command, a command group with no command, or an argument or option that is wrong. A command
- * with the schema of its input checks its values itself, when it runs. `checkOptions` checks that the
- * command takes each option. A command with no setup on the way checks that itself, when it runs.
+ * with the schema of its input checks its values itself, when it runs.
  */
-async function refusalAt(
-  tool: Tool,
-  found: Found,
-  hides: boolean,
-  checkOptions: boolean,
-): Promise<Refusal | undefined> {
+async function refusalAt(tool: Tool, found: Found, hides: boolean): Promise<Refusal | undefined> {
   const wrong = unknownLeading(tool, found, hides);
   if (wrong) {
     return { name: wrong.group, message: wrong.message };
@@ -227,8 +229,9 @@ async function refusalAt(
     return { name: found.name, message: `${found.name} needs a command.`, showsHelp: true };
   }
   const args = await argsOf(found.def);
-  const wrongOption = checkOptions ? unknownOption(found.name, found.rest, args) : undefined;
-  const error = wrongOption ?? (inputOf(found.def) ? undefined : wrongArguments(found, args));
+  const error =
+    wrongWords(found, args, found.def) ??
+    (inputOf(found.def) ? undefined : wrongArguments(found, args));
   return error && { name: found.name, message: error.message, usage: { error, args } };
 }
 
@@ -254,7 +257,7 @@ export async function usageErrorOf(
     return undefined;
   }
   const hides = optionBeforeCommand(found) && (await hidesCommands(command));
-  const refusal = await refusalAt(tool, found, hides, true);
+  const refusal = await refusalAt(tool, found, hides);
   if (refusal) {
     return refusal.message;
   }
@@ -286,7 +289,7 @@ async function runFound(tool: Tool, rawArgs: readonly string[]): Promise<ExitCod
     return EXIT.done;
   }
   // These checks come before any setup runs.
-  const refusal = await refusalAt(tool, found, hides, found.setUp);
+  const refusal = await refusalAt(tool, found, hides);
   if (refusal?.usage) {
     return tell(refusal.name, toldOf(refusal.usage.error, refusal.usage.args)!, json);
   }
