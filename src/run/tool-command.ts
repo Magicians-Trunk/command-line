@@ -8,10 +8,10 @@ import type { Commands, ToolCommand, ToolRun } from '../commands/commands.ts';
 import { EXIT } from '../exit-codes/exit-codes.ts';
 import type { ExitCode } from '../exit-codes/exit-codes.ts';
 import { inputOf } from '../input/input.ts';
-import { unknownOption } from './options.ts';
 import { asksNoInput } from '../questions/questions.ts';
 import { tell, toldOf } from '../errors/told.ts';
 import type { Tool, ToolError } from '../tool/tool.ts';
+import { wrongWords } from './words.ts';
 
 /** What citty runs for a command. */
 type CittyRun = NonNullable<CommandDef['run']>;
@@ -24,8 +24,15 @@ export interface Ended {
   exit: ExitCode;
 }
 
-/** Whether a command line asks for its output, and its errors, as JSON. */
-export const asksJson = (rawArgs: readonly string[]) => argsBeforeEnd(rawArgs).includes('--json');
+/**
+ * Whether a command line asks for its output, and its errors, as JSON. It reads `--json` as the
+ * parser does: the last one counts, `--json=false` turns it off, and so does `--no-json` anywhere.
+ */
+export function asksJson(rawArgs: readonly string[]): boolean {
+  const words = argsBeforeEnd(rawArgs);
+  const last = words.findLast((word) => word === '--json' || word.startsWith('--json='));
+  return last !== undefined && last !== '--json=false' && !words.includes('--no-json');
+}
 
 /**
  * The tool's own errors could not load, so it tells `told`, the error it was to tell, as a bug, with
@@ -64,7 +71,7 @@ function withNoInput(context: CommandContext, args: ArgsDef): CommandContext {
 }
 
 /**
- * The `run` of the command `name`, which refuses an option it does not take. It tells a wrong
+ * The `run` of the command `name`, which refuses a wrong option and a word it does not take. It tells a wrong
  * command line as usage, and anything else it cannot do in one line with where its help is. Both
  * go to stderr. It keeps the exit code in `ended`: the one that `run` gives back, or the one for
  * what went wrong. A bug goes on to its caller.
@@ -73,9 +80,9 @@ function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended:
   return async (context) => {
     const args = await argsOf(def);
     try {
-      const unknown = unknownOption(name, context.rawArgs, args);
-      if (unknown) {
-        throw unknown;
+      const wrong = wrongWords({ name, rest: context.rawArgs }, args, def);
+      if (wrong) {
+        throw wrong;
       }
       ended.exit = (await run(withNoInput(context, args))) ?? EXIT.done;
     } catch (error) {

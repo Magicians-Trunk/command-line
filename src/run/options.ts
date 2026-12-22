@@ -1,29 +1,39 @@
-import type { ArgsDef } from 'citty';
+import type { ArgDef, ArgsDef } from 'citty';
 import { argsBeforeEnd } from '../commands/commands.ts';
 import { UsageError } from '../errors/errors.ts';
 import { nearestSentence } from '../nearest/nearest.ts';
 
-/** Every name the command line takes for an option: its key, kebab and camel case, and aliases. */
-export function optionNames(args: ArgsDef): { long: Set<string>; short: Set<string> } {
-  const long = new Set(['help']);
-  const short = new Set(['h']);
-  for (const [key, arg] of Object.entries(args)) {
-    if (arg.type === 'positional') {
-      continue;
-    }
-    const camel = key.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
-    const kebab = key.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-    for (const each of new Set([key, camel, kebab])) {
-      long.add(each);
-      if (arg.type === 'boolean') {
-        long.add(`no-${each}`);
-      }
-    }
-    for (const alias of [('alias' in arg ? arg.alias : undefined) ?? []].flat()) {
-      (alias.length === 1 ? short : long).add(alias);
-    }
-  }
-  return { long, short };
+/** The names of options, as a command line writes them: after `--`, or one letter after `-`. */
+interface OptionNames {
+  long: Set<string>;
+  short: Set<string>;
+}
+
+/** Every name the command line takes for the option `key`: its key, kebab and camel case, and aliases. */
+export function namesOf(key: string, arg: ArgDef): OptionNames {
+  const camel = key.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  const kebab = key.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  const names = [...new Set([key, camel, kebab])];
+  const aliases = [('alias' in arg ? arg.alias : undefined) ?? []].flat();
+  return {
+    long: new Set([
+      ...names,
+      ...(arg.type === 'boolean' ? names.map((each) => `no-${each}`) : []),
+      ...aliases.filter((alias) => alias.length > 1),
+    ]),
+    short: new Set(aliases.filter((alias) => alias.length === 1)),
+  };
+}
+
+/** Every name the command line takes for an option of `args`, and for the help. */
+export function optionNames(args: ArgsDef): OptionNames {
+  const options = Object.entries(args)
+    .filter(([, arg]) => arg.type !== 'positional')
+    .map(([key, arg]) => namesOf(key, arg));
+  return {
+    long: new Set(['help', ...options.flatMap(({ long }) => [...long])]),
+    short: new Set(['h', ...options.flatMap(({ short }) => [...short])]),
+  };
 }
 
 /**
@@ -31,7 +41,7 @@ export function optionNames(args: ArgsDef): { long: Set<string>; short: Set<stri
  * long option, that is the word before any `=`. For short options, it is the whole word, since a
  * value that starts with `-`, such as `-zebra`, reads as short options too.
  */
-function notTaken(arg: string, { long, short }: ReturnType<typeof optionNames>) {
+function notTaken(arg: string, { long, short }: OptionNames) {
   const given = /^--([^=]+)/.exec(arg)?.[1];
   if (given !== undefined) {
     return long.has(given) ? undefined : `--${given}`;
