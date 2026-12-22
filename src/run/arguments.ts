@@ -3,7 +3,7 @@
  * runs: what it needs and does not get, and a value that an option cannot take.
  */
 import { parseArgs } from 'citty';
-import type { ArgsDef } from 'citty';
+import type { ArgDef, ArgsDef, StringArgDef } from 'citty';
 import type { z } from 'zod';
 import { isRequired } from '../commands/command-args.ts';
 import { written } from '../commands/commands.ts';
@@ -19,13 +19,28 @@ export interface CommandWords {
   rest: readonly string[];
 }
 
+/** Whether an option takes a value. One with no `type` does. */
+export const takesValue = ({ type }: ArgDef): boolean =>
+  type !== 'boolean' && type !== 'positional';
+
+/** `arg` as an option that takes text, with its default as text. */
+function asText({ default: preset, ...arg }: ArgDef): StringArgDef {
+  return { ...arg, type: 'string', ...(preset !== undefined && { default: String(preset) }) };
+}
+
+/** Every argument and option a command takes, where an option with no `type` is a text option. */
+export const typed = (args: ArgsDef): ArgsDef =>
+  Object.fromEntries(
+    Object.entries(args).map(([key, arg]) => [key, arg.type === undefined ? asText(arg) : arg]),
+  );
+
 /**
  * Every argument and option a command takes, as the parser reads them when it requires none and
  * checks no value.
  */
 export const unchecked = (args: ArgsDef): ArgsDef =>
   Object.fromEntries(
-    Object.entries(args).map(([key, arg]) => [
+    Object.entries(typed(args)).map(([key, arg]) => [
       key,
       arg.type === 'enum'
         ? { ...arg, type: 'string', required: false }

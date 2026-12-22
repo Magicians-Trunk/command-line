@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { addNote, notes, pinNote, pins, steps } from '../../test/notes-tool.ts';
 import { defineCommand } from '../commands/commands.ts';
 import { EXIT } from '../exit-codes/exit-codes.ts';
+import { noInput } from '../questions/questions.ts';
 import type { Tool } from '../tool/tool.ts';
 import { runCommandLine, usageErrorOf } from './run.ts';
 
@@ -74,10 +75,11 @@ describe('an option with no value', () => {
     [['--width=--json']],
     [['-w', '5']],
     [['-ww']],
+    [['-jw', '5']],
+    [['--due-date', '5']],
     [['--', '--width']],
   ])('is not %j', async (words) => {
-    const rawArgs = words[0] === '--' ? ['read', ...words] : ['read', 'Plans', ...words];
-    expect(await usageErrorOf(notes, rawArgs)).toBeUndefined();
+    expect(await usageErrorOf(kindsTool(), words)).toBeUndefined();
   });
 });
 
@@ -95,6 +97,122 @@ const wordsTool = (takesMoreWords: boolean): Tool => ({
   errors: [],
 });
 
+/** A tool of one command that takes each kind of option, and prints what the parser gives it. */
+const kindsTool = (takesMoreWords = false): Tool => ({
+  name: 'kinds',
+  description: 'Print kinds.',
+  groups: [],
+  command: defineCommand({
+    args: {
+      note: { type: 'positional', description: 'The note.', required: false },
+      folder: { type: 'positional', description: 'The folder.', required: false },
+      to: { alias: 't', description: 'The tag.' },
+      from: { default: 'Home', description: 'The old tag.' },
+      by: { description: 'The author.' },
+      dueDate: { type: 'string', description: 'The date.' },
+      width: { type: 'string', alias: 'w', description: 'The width.' },
+      json: { type: 'boolean', alias: 'j', description: 'Print JSON.' },
+      one: { type: 'boolean', alias: '1', description: 'Print one line.' },
+      ...noInput,
+    },
+    takesMoreWords,
+    run({ args }) {
+      const { _, note, folder, to, from, by, dueDate, width, json, one } = args;
+      process.stdout.write(
+        JSON.stringify({ _, note, folder, to, from, by, dueDate, width, json, one }),
+      );
+    },
+  }),
+  examples: {},
+  errors: [],
+});
+
+describe('an option with a value', () => {
+  it.each([
+    [['--to', 'Work'], { to: 'Work' }],
+    [['-t', 'Work'], { to: 'Work' }],
+    [['--from', 'Work'], { from: 'Work' }],
+    [['--by', 'Work'], { by: 'Work' }],
+    [['--due-date', '5'], { dueDate: '5' }],
+    [['-jw', '5'], { json: true, width: '5' }],
+    [['-w5'], { width: '5' }],
+    [['-jw5'], { json: true, width: '5' }],
+    [['-wj5'], { width: 'j5' }],
+    [['--width', '-5'], { width: '-5' }],
+    [['-1'], { one: true }],
+  ])('gets it from %j, and no argument does', async (words, taken) => {
+    const { stdout, stderr, exit } = await ran(words, kindsTool());
+    expect({ stderr, exit }).toEqual({ stderr: '', exit: EXIT.done });
+    expect(JSON.parse(stdout)).toEqual({ _: [], from: 'Home', ...taken });
+  });
+
+  it('gets it when it has no type, in a command that takes no argument', async () => {
+    for (const to of [{ alias: 't' }, { default: 'Home' }, {}]) {
+      const command = defineCommand({
+        args: { to },
+        run: ({ args }) => void process.stdout.write(JSON.stringify([args.to, args._])),
+      });
+      const tool: Tool = { ...wordsTool(false), command, groups: [] };
+      expect(await ran(['--to', 'Work'], tool)).toEqual({
+        stdout: '["Work",[]]',
+        stderr: '',
+        exit: EXIT.done,
+      });
+    }
+  });
+
+  it('needs one when it has no type', async () => {
+    for (const name of ['to', 'from', 'by']) {
+      expect(await usageErrorOf(kindsTool(), [`--${name}`])).toBe(`--${name} needs a value.`);
+    }
+  });
+});
+
+describe('a value that the command line gives and no option takes', () => {
+  it.each([
+    [['--json', '--no-json=true'], '--no-json takes no value. Leave out =true.'],
+    [['--no-input=true'], '--no-input takes no value. Leave out =true.'],
+    [['-j=false'], '-j takes no value. Leave out =false.'],
+    [['-j5'], '-j takes no value. Leave out 5.'],
+  ])('is a usage error for %j', async (words, message) => {
+    expect(await usageErrorOf(kindsTool(), words)).toBe(message);
+    expect(await ran(words, kindsTool())).toMatchObject({ stdout: '', exit: EXIT.usage });
+  });
+
+  it('is a usage error with no name of an option, and before the name of a command', async () => {
+    expect(await usageErrorOf(kindsTool(), ['--=5'])).toMatch(/^kinds has no option --=5\./);
+    expect(await usageErrorOf(notes, ['-h5', 'read', 'Plans'])).toBe(
+      '-h takes no value. Leave out 5.',
+    );
+  });
+});
+
+describe('a word that starts with - and is no option', () => {
+  it.each([[['a', '-5']], [['-5', 'a']], [['a', '-5', 'b']]])(
+    'is a usage error in %j, also for a command that takes more words',
+    async (words) => {
+      for (const takesMoreWords of [false, true]) {
+        expect(await ran(words, kindsTool(takesMoreWords))).toMatchObject({
+          stdout: '',
+          stderr: expect.stringMatching(
+            /^kinds has no option -5\. To give -5 as an argument, write it after --\.\n/,
+          ),
+          exit: EXIT.usage,
+        });
+      }
+    },
+  );
+
+  it('is an argument after --, and - is one anywhere', async () => {
+    const { stdout } = await ran(['-', '--', '-5'], kindsTool());
+    expect(JSON.parse(stdout)).toMatchObject({ note: '-', folder: '-5' });
+  });
+
+  it('is a usage error before the name of a command', async () => {
+    expect(await usageErrorOf(notes, ['-5', 'read', 'Plans'])).toMatch(/^notes has no option -5\./);
+  });
+});
+
 describe('a word that no argument takes', () => {
   it('is a usage error that names each one', async () => {
     expect(await ran(['read', 'a', 'b', 'c'])).toEqual({
@@ -109,12 +227,6 @@ describe('a word that no argument takes', () => {
     );
     expect(await usageErrorOf(pinNote, ['Plans'])).toBe(
       'pin-note takes no argument, so it does not take Plans. Leave out that word.',
-    );
-  });
-
-  it('is one that starts with - and is no option, such as a negative number', async () => {
-    expect(await usageErrorOf(notes, ['read', 'Plans', '-5'])).toBe(
-      'notes read takes only NOTE, so it does not take -5. Leave out that word.',
     );
   });
 

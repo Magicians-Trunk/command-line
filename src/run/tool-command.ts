@@ -1,7 +1,7 @@
 /** A tool's whole command line as one citty command, whose run keeps its exit code. */
 import { parseArgs } from 'citty';
 import type { ArgsDef, CommandContext, CommandDef, SubCommandsDef } from 'citty';
-import { unchecked } from './arguments.ts';
+import { typed, unchecked } from './arguments.ts';
 import { argsOf } from '../commands/command-args.ts';
 import { argsBeforeEnd, resolve, runOf } from '../commands/commands.ts';
 import type { Commands, ToolCommand, ToolRun } from '../commands/commands.ts';
@@ -71,10 +71,10 @@ function withNoInput(context: CommandContext, args: ArgsDef): CommandContext {
 }
 
 /**
- * The `run` of the command `name`, which refuses a wrong option and a word it does not take. It tells a wrong
- * command line as usage, and anything else it cannot do in one line with where its help is. Both
- * go to stderr. It keeps the exit code in `ended`: the one that `run` gives back, or the one for
- * what went wrong. A bug goes on to its caller.
+ * The `run` of the command `name`, which refuses a wrong option and a word it does not take. It
+ * tells a wrong command line as usage, and anything else it cannot do in one line with where its
+ * help is. Both go to stderr. It keeps the exit code in `ended`: the one that `run` gives back, or
+ * the one for what went wrong. A bug goes on to its caller.
  */
 function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended: Ended): CittyRun {
   return async (context) => {
@@ -96,12 +96,14 @@ function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended:
 }
 
 /**
- * `command` as the parser reads it. The schema of a command's input alone decides what the command
- * requires and which values it takes. So for a command with one, the parser requires nothing and
- * checks no value.
+ * `command` as the parser reads it, where an option with no `type` is a text option. The schema of a
+ * command's input alone decides what the command requires and which values it takes. So for a
+ * command with one, the parser requires nothing and checks no value.
  */
-const asParsed = <Def extends ToolCommand>(command: Def): Def =>
-  inputOf(command) ? { ...command, args: async () => unchecked(await argsOf(command)) } : command;
+function asParsed<Def extends ToolCommand>(command: Def): Def {
+  const read = inputOf(command) ? unchecked : typed;
+  return { ...command, args: async () => read(await argsOf(command)) };
+}
 
 /**
  * Names each command by its whole command line, `above` and its own name, so its usage says how to

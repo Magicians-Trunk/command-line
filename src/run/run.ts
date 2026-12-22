@@ -185,8 +185,9 @@ async function tellStopped(
  * back the exit code of the run, and sets no exit code of the process: only the tool's bin does
  * that. These are usage errors: a command that is not there, and an option before its name that
  * the tool does not have. A command group with no command, an absent argument or option, an option
- * with no value, and a word that no argument takes, are too. A command or a help that cannot load what it needs is a bug. An error that the version
- * function throws is told as the error of a command is.
+ * with no value, and a word that no argument takes, are too. A command or a help that cannot load
+ * what it needs is a bug. An error that the version function throws is told as the error of a
+ * command is.
  */
 export async function runCommandLine(tool: Tool, rawArgs: readonly string[]): Promise<ExitCode> {
   if (tool.tellVersion && asksVersion(rawArgs)) {
