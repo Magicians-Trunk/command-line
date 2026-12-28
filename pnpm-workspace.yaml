@@ -27,8 +27,8 @@ overrides:
   undici@>=8.0.0 <8.12.2: 8.12.2
   ws@>=8.0.0 <8.23.0: 8.23.0
   zod@<4.6.7: 4.6.7
-  vite@*: 'npm:@voidzero-dev/vite-plus-core@8.4.2000'
-  vitest@*: '5.1.2'
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vitest@*: 5.1.2
 allowBuilds:
   '@parcel/watcher': true
   electron: true
@@ -49,3 +49,4 @@ minimumReleaseAgeExclude:
   - '@modelcontextprotocol/core@2.3.0'
   - '@modelcontextprotocol/server@2.3.0'
   - electron@45.2.1
+  - '@magicians/config@0.2.0'
