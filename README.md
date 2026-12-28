@@ -1,6 +1,10 @@
 # @magicians/command-line
 
-Runs the command line of a tool whose commands are [citty](https://github.com/unjs/citty) commands. It gives the tool its help, errors, exit codes and questions, by the [Command Line Interface Guidelines](https://clig.dev). It also holds the host guard, which keeps a run away from the host's trust. Use it in a package that has a command line. scriv-tools uses it.
+citty
+
+github.com/unjs/citty
+
+Runs the command line of a tool whose commands are citty commands. It gives the tool its help, errors, exit codes and questions, by the [Command Line Interface Guidelines](https://clig.dev). It also holds the host guard, which keeps a run away from the host's trust. Use it in a package that has a command line. scriv-tools uses it.
 
 ## Install @magicians/command-line
 The package is not on npm. Install it from its public Git repository, [Magicians-Trunk/command-line](https://github.com/Magicians-Trunk/command-line). citty and zod are its peer dependencies, so your app installs them too:
