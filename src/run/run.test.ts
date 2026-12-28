@@ -521,10 +521,10 @@ describe('a tool that is one command', () => {
 
   it('reads --no-input as an option only before --', async () => {
     await ran(['--no-input', '--', 'Trips'], addNote);
-    await ran(['Plans2', '--', '--no-input'], addNote);
+    await ran(['--', '--no-input'], addNote);
     expect(steps.filter((step) => step.startsWith('add'))).toEqual([
       'add Trips input true no-input true',
-      'add Plans2 input true no-input undefined',
+      'add --no-input input true no-input undefined',
     ]);
   });
 
