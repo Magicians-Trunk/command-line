@@ -3,12 +3,12 @@ import { parseArgs } from 'citty';
 import type { ArgsDef, CommandContext, CommandDef, SubCommandsDef } from 'citty';
 import { typed, unchecked } from './arguments.ts';
 import { argsOf } from '../commands/command-args.ts';
+import { inputOf } from '../input/input.ts';
 import { argsBeforeEnd, resolve, runOf } from '../commands/commands.ts';
 import type { Commands, ToolCommand, ToolRun } from '../commands/commands.ts';
 import { EXIT } from '../exit-codes/exit-codes.ts';
 import type { ExitCode } from '../exit-codes/exit-codes.ts';
-import { inputOf } from '../input/input.ts';
-import { asksNoInput } from '../questions/questions.ts';
+import { unknownOption } from './options.ts';
 import { tell, toldOf } from '../errors/told.ts';
 import type { Tool, ToolError } from '../tool/tool.ts';
 import { wrongWords } from './words.ts';
@@ -57,6 +57,9 @@ export async function ownErrors(tool: Tool, told: unknown): Promise<readonly Too
   }
 }
 
+/** Whether a command line turns off questions. */
+const asksNoInput = (rawArgs: readonly string[]) => argsBeforeEnd(rawArgs).includes('--no-input');
+
 /**
  * The context of a command, with `--no-input` read as the option `no-input`. The parser reads it as
  * `input: false` too, which would give a command's own `input` a value that nobody gave.
@@ -80,7 +83,9 @@ function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended:
   return async (context) => {
     const args = await argsOf(def);
     try {
-      const wrong = wrongWords({ name, rest: context.rawArgs }, args, def);
+      const wrong =
+        unknownOption(name, context.rawArgs, args) ??
+        wrongWords({ name, rest: context.rawArgs }, args, def);
       if (wrong) {
         throw wrong;
       }

@@ -1,7 +1,6 @@
 /**
- * The check of the words that a command line gives a command, before the command runs: a wrong
- * option, an option with no value, a word that starts with `-` and is no option, and a word that no
- * argument takes.
+ * The check of the words that a command line gives a command, before the command runs: an option
+ * with no value, a word that starts with `-` and is no option, and a word that no argument takes.
  */
 import type { ArgDef, ArgsDef, CommandDef } from 'citty';
 import { takesValue } from './arguments.ts';
@@ -9,7 +8,7 @@ import type { CommandWords } from './arguments.ts';
 import { argsBeforeEnd, written } from '../commands/commands.ts';
 import { UsageError } from '../errors/errors.ts';
 import { listed } from '../input/input.ts';
-import { isDashed, namesOf, optionNames, unknownOption } from './options.ts';
+import { isDashed, namesOf, optionNames } from './options.ts';
 
 /** A word that a command line reads as options, not as a value: `-5` and `-` are values. */
 const OPTION = /^-[a-zA-Z-]/;
@@ -103,7 +102,8 @@ function extraWords({ name, rest }: CommandWords, args: ArgsDef): UsageError | u
 /**
  * What is wrong with the words that a command line gives `command`, whose arguments and options are
  * `args`, as a usage error, or none. The parser keeps each wrong word, and the command would run
- * without it. A command that takes more words than its arguments checks those itself.
+ * without it. A command that takes more words than its arguments checks those itself. It does not
+ * look for an option that the command does not take (see: unknownOption).
  */
 export function wrongWords(
   words: CommandWords,
@@ -112,7 +112,6 @@ export function wrongWords(
 ): UsageError | undefined {
   const takesMore = 'takesMoreWords' in command && command.takesMoreWords === true;
   return (
-    unknownOption(words.name, words.rest, args) ??
     noValue(words.rest, args) ??
     dashedWord(words, args) ??
     (takesMore ? undefined : extraWords(words, args))

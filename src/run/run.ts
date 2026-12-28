@@ -11,7 +11,7 @@ import { helpText, hidesCommands, toolHelp } from '../help/help.ts';
 import { inputOf } from '../input/input.ts';
 import type { HelpStream } from '../help/help.ts';
 import { nearestSentence, ownValue } from '../nearest/nearest.ts';
-import { unknownGroupOption } from './options.ts';
+import { unknownGroupOption, unknownOption } from './options.ts';
 import { tell, tellBug, tellJson, toldOf } from '../errors/told.ts';
 import { asksJson, commandKeeping, ownErrors, OwnErrorsNotLoaded } from './tool-command.ts';
 import type { Ended } from './tool-command.ts';
@@ -230,6 +230,7 @@ async function refusalAt(tool: Tool, found: Found, hides: boolean): Promise<Refu
   }
   const args = await argsOf(found.def);
   const error =
+    unknownOption(found.name, found.rest, args) ??
     wrongWords(found, args, found.def) ??
     (inputOf(found.def) ? undefined : wrongArguments(found, args));
   return error && { name: found.name, message: error.message, usage: { error, args } };
