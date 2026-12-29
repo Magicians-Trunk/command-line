@@ -196,6 +196,23 @@ describe('a wrong command line', () => {
     );
   });
 
+  it('names what to use in place of a command that people try', async () => {
+    const bare: Tool = {
+      name: 'bare',
+      description: 'D.',
+      groups: [],
+      examples: {},
+      errors: [],
+      instead: { 'bare list': 'To list them, use bare show.' },
+    };
+    expect((await ran(['list'], bare)).stderr).toMatch(
+      /^bare has no command list\. To list them, use bare show\.\n/,
+    );
+    expect((await ran(['help'], bare)).stderr).toMatch(
+      /^bare has no command help\. For the help, use bare --help\.\n/,
+    );
+  });
+
   it('names the wrong command of a tool that has no commands', async () => {
     const bare: Tool = { name: 'bare', description: 'D.', groups: [], examples: {}, errors: [] };
     expect(await ran(['nope'], bare)).toEqual({

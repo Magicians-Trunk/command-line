@@ -105,9 +105,22 @@ function tellNoCommand(above: string, message: string, json: boolean, help?: str
   return EXIT.usage;
 }
 
-/** Says that a name is not a command, and which command is nearest, when one is near. */
-function notACommand({ above, name, has }: UnknownCommand): string {
-  return `${above} has no command ${name}.${nearestSentence('command', name, has)}`;
+/** The word that people try for the help of a tool. */
+const HELP = 'help';
+
+/** Says that a name is not a command, and what to use, or which command is nearest when one is near. */
+function notACommand(
+  { instead }: Pick<Tool, 'instead'>,
+  { above, name, has }: UnknownCommand,
+): string {
+  const told = `${above} has no command ${name}.`;
+  const use =
+    ownValue(instead ?? {}, `${above} ${name}`) ??
+    (name === HELP ? `For the help, use ${above} --help.` : undefined);
+  if (use !== undefined) {
+    return `${told} ${use}`;
+  }
+  return `${told}${nearestSentence('command', name, has)}`;
 }
 
 /** The words that a command line gives each command on the way to the one it names, and that one. */
@@ -230,7 +243,7 @@ async function refusalAt(tool: Tool, found: Found, hides: boolean): Promise<Refu
   }
   const args = await argsOf(found.def);
   const error =
-    unknownOption(found.name, found.rest, args) ??
+    unknownOption(found.name, found.rest, args, tool.instead) ??
     wrongWords(found, args, found.def) ??
     (inputOf(found.def) ? undefined : wrongArguments(found, args));
   return error && { name: found.name, message: error.message, usage: { error, args } };
@@ -252,7 +265,7 @@ export async function usageErrorOf(
   const command = commandLine(tool);
   const found = await commandAt(command, tool.name, rawArgs);
   if (found.unknown) {
-    return notACommand(found.unknown);
+    return notACommand(tool, found.unknown);
   }
   if (givenWords(found).some(asksHelp)) {
     return undefined;
@@ -277,7 +290,7 @@ async function runFound(tool: Tool, rawArgs: readonly string[]): Promise<ExitCod
   const given = givenWords(found);
   const json = given.some(asksJson);
   if (found.unknown) {
-    return tellNoCommand(found.name, notACommand(found.unknown), json);
+    return tellNoCommand(found.name, notACommand(tool, found.unknown), json);
   }
   const asked = given.some(asksHelp);
   // Only a help, and an option before the name of a command, read every command for a hidden one.

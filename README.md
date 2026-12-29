@@ -88,6 +88,7 @@ A `Tool` holds what the help and the errors say about the tool:
 * Help groups - the commands, under their titles. The help lists the help groups in the order of the `Tool`, where the most used come first. A help group with `wholeNames` lists each command of its command groups by its whole name, such as `node add`. A hidden command group stays one line, unless `--all` lists each command in it.
 * Examples - a list for each command, under its whole command line, such as `notes read`. An example says what it does, then gives the command line with no prompt. The examples under the name of the tool go in the help of the tool.
 * Errors - the errors of the tool itself. Each one has a class and an exit code. It can also have the arguments and options that it is about. The first class in the list that fits an error sets its exit code.
+* What to use instead - a sentence for each command or option that people try and the tool does not have, by its command line, such as `notes list` or `notes open --name`. The error about it gives that sentence.
 * Bug address - where a person reports a bug in the tool. A tool can have none.
 * Version - a function that prints the version. It gives back an exit code, or nothing when it printed the version. A tool with this function prints its version when the command line is only `--version`. The tool tells an error that the function throws as it tells the error of a command.
 
@@ -163,7 +164,7 @@ A tool takes a `link` command from `@magicians/command-line/link`, so that a she
 2. Define the command with `defineCommand`, from those parts. Its `run` checks the input with `checkInput`, and gives the checked input to the run of the parts.
 3. Put the command in a help group of the tool.
 
-`link` puts a link to the file of the command line that runs in a bin folder, under the name of the tool. The file can be in a release or in an installed package. The default folder is `.local/bin` in the home folder, and `--dir` names another. The command shows the link and its target, then asks with `goAhead`. It replaces a different file or link only with `--force`, and never a folder. When the folder is not on the PATH, it gives the line to add for zsh, bash, fish or another shell. `--remove` removes the link when it points at the tool, and with `--force` removes a different file or link.
+`link` puts a link to the file of the command line that runs in a bin folder, under the name of the tool. The file can be in a release or in an installed package. The default folder is `.local/bin` in the home folder, and `--dir` names another. The command shows the link and its target, then asks with `goAhead`. It replaces a different file or link only with `--replace`, and never a folder. `--dry-run` changes nothing and prints what the command would do, `--json` prints the result as JSON, and `--quiet` prints only warnings and errors. When the folder is not on the PATH, it gives the line to add for zsh, bash, fish or another shell. `--remove` removes the link when it points at the tool, and with `--replace` removes a different file or link.
 
 ## Print the version of a release
 

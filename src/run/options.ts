@@ -2,7 +2,7 @@ import type { ArgDef, ArgsDef } from 'citty';
 import { takesValue } from './arguments.ts';
 import { argsBeforeEnd } from '../commands/commands.ts';
 import { UsageError } from '../errors/errors.ts';
-import { nearestSentence } from '../nearest/nearest.ts';
+import { nearestSentence, ownValue } from '../nearest/nearest.ts';
 
 /** The names of options, as a command line writes them: after `--`, or one letter after `-`. */
 interface OptionNames {
@@ -91,9 +91,18 @@ const PLAIN_OPTION = /^(?:--[a-zA-Z][a-zA-Z0-9-]*|-[a-zA-Z])$/;
 /**
  * What to say when `command` has no option `word`: the nearest of its `options`, when one is near.
  * With none near, for a word that is not the plain name of an option, such as `-zebra` or `--5`, it
- * says how to give it as a value.
+ * says how to give it as a value. When `instead` has a sentence for the option, it gives that one.
  */
-function noOption(command: string, word: string, options: readonly string[]): string {
+function noOption(
+  command: string,
+  word: string,
+  options: readonly string[],
+  instead: Readonly<Record<string, string>>,
+): string {
+  const use = ownValue(instead, `${command} ${word}`);
+  if (use !== undefined) {
+    return `${command} has no option ${word}. ${use}`;
+  }
   const near = nearestSentence('option', word, options);
   const told = `${command} has no option ${word}.${near}`;
   if (near !== '' || PLAIN_OPTION.test(word)) {
@@ -104,19 +113,22 @@ function noOption(command: string, word: string, options: readonly string[]): st
 
 /**
  * What to say of the first wrong option in `rawArgs`, the words that a command line gives `command`,
- * or nothing. It is an option that is not in `names`, with the nearest of `options`, or an option
- * with a value that it does not take.
+ * or nothing. It is an option that is not in `names`, with what `instead` says to use or the nearest
+ * of `options`, or an option with a value that it does not take.
  */
 function wrongOption(
   command: string,
   rawArgs: readonly string[],
   names: OptionNames,
   options: readonly string[],
+  instead: Readonly<Record<string, string>> = {},
 ): string | undefined {
   for (const arg of argsBeforeEnd(rawArgs)) {
     const unknown = notTaken(arg, names);
     const wrong =
-      unknown === undefined ? valueNotTaken(arg, names) : noOption(command, unknown, options);
+      unknown === undefined
+        ? valueNotTaken(arg, names)
+        : noOption(command, unknown, options, instead);
     if (wrong !== undefined) {
       return wrong;
     }
@@ -150,14 +162,19 @@ export const isDashed = (word: string, names: OptionNames): boolean =>
 
 /**
  * The first wrong option on a command line, as a usage error: one that the command does not take,
- * with the nearest option it does take, or one with a value that it does not take. Without this, the
- * parser keeps the option and the command ignores it. Then a mistyped option changes nothing, and
- * the command still succeeds.
+ * with what `instead` says to use or the nearest option it does take, or one with a value that it
+ * does not take. Without this, the parser keeps the option and the command ignores it. Then a
+ * mistyped option changes nothing, and the command still succeeds.
  */
-export function unknownOption(command: string, rawArgs: readonly string[], args: ArgsDef) {
+export function unknownOption(
+  command: string,
+  rawArgs: readonly string[],
+  args: ArgsDef,
+  instead: Readonly<Record<string, string>> = {},
+) {
   const options = Object.entries(args)
     .filter(([, def]) => def.type !== 'positional')
     .map(([key]) => `--${key}`);
-  const wrong = wrongOption(command, rawArgs, optionNames(args), options);
+  const wrong = wrongOption(command, rawArgs, optionNames(args), options, instead);
   return wrong === undefined ? undefined : new UsageError(wrong, []);
 }

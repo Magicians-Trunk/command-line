@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { UsageError } from '../errors/errors.ts';
 import { EXIT } from '../exit-codes/exit-codes.ts';
 import type { ExitCode } from '../exit-codes/exit-codes.ts';
+import { printJson } from '../json/json.ts';
 import { goAhead, noInput, yes } from '../questions/questions.ts';
 
 /** What is already at the link's place. */
@@ -112,9 +113,12 @@ const defaultDir = () => join(homedir(), '.local', 'bin');
 export const linkInput = z.object({
   dir: z.string().min(1, 'it takes a folder, not empty text').default(defaultDir),
   remove: z.boolean().default(false),
-  force: z.boolean().default(false),
+  replace: z.boolean().default(false),
   yes: z.boolean().default(false),
   'no-input': z.boolean().optional(),
+  'dry-run': z.boolean().default(false),
+  json: z.boolean().default(false),
+  quiet: z.boolean().default(false),
 });
 
 /** The input of a tool's `link` command, as {@link linkInput} parses it. */
@@ -143,78 +147,107 @@ async function placeLink(link: string, target: string): Promise<void> {
   }
 }
 
-/** Warns when a shell would not find the link, and says how to put its folder on the PATH. */
-function warnOffPath(tool: string, plan: LinkPlan): void {
+/** What a run of the command did, or with a dry run would do. */
+interface LinkDone {
+  written: string[];
+  removed: string[];
+  warnings: string[];
+}
+
+/** Says a line of what the command does. With `--json`, stdout holds the JSON alone. */
+function say({ json, quiet }: LinkInput, line: string): void {
+  if (!quiet) {
+    (json ? process.stderr : process.stdout).write(`${line}\n`);
+  }
+}
+
+/** What to know where a shell would not find the link: how to put its folder on the PATH. */
+function offPath(tool: string, plan: LinkPlan): string[] {
   if (plan.onPath) {
-    return;
+    return [];
   }
   const dir = dirname(plan.link);
-  process.stderr.write(
+  return [
     `${dir} is not on your PATH, so a shell does not find ${tool} there. To add it:\n` +
       pathHint(dir, process.env.SHELL ?? ''),
-  );
+  ];
+}
+
+/** Gives a warning on stderr, and with `--json` only in the JSON. */
+function warn({ json }: LinkInput, warnings: readonly string[]): void {
+  if (!json) {
+    warnings.forEach((warning) => process.stderr.write(warning));
+  }
 }
 
 /** Links, after it shows what it will do and asks. */
-async function placeAsked(tool: string, input: LinkInput, plan: LinkPlan): Promise<void> {
-  const { existing } = plan;
+async function placeAsked(tool: string, input: LinkInput, plan: LinkPlan): Promise<LinkDone> {
+  const { existing, link, target } = plan;
+  const warnings = offPath(tool, plan);
   if (existing.kind === 'link' && existing.ours) {
-    process.stdout.write(`Already linked: ${plan.link} -> ${plan.target}\n`);
-    warnOffPath(tool, plan);
-    return;
+    say(input, `Already linked: ${link} -> ${target}`);
+    warn(input, warnings);
+    return { written: [], removed: [], warnings };
   }
-  if (existing.kind !== 'none' && !input.force) {
+  if (existing.kind !== 'none' && !input.replace) {
     throw new UsageError(
-      `There is already ${told(existing)} at ${plan.link}. Nothing changed. ` +
-        `Use --force to replace it with a link to this ${tool}.`,
-      ['force'],
+      `There is already ${told(existing)} at ${link}. Nothing changed. ` +
+        `Use --replace to replace it with a link to this ${tool}.`,
+      ['replace'],
       EXIT.alreadyThere,
     );
   }
   if (plan.makesDir) {
-    process.stdout.write(`Makes the folder ${dirname(plan.link)}\n`);
+    say(input, `Makes the folder ${dirname(link)}`);
   }
   if (existing.kind !== 'none') {
-    process.stdout.write(`Replaces ${told(existing)}\n`);
+    say(input, `Replaces ${told(existing)}`);
   }
-  process.stdout.write(`Links ${plan.link} -> ${plan.target}\n`);
-  warnOffPath(tool, plan);
-  await goAhead('Link it?', input);
-  await mkdir(dirname(plan.link), { recursive: true });
-  await placeLink(plan.link, plan.target);
-  process.stdout.write(`Linked ${plan.link}\n`);
+  say(input, `Links ${link} -> ${target}`);
+  warn(input, warnings);
+  if (!input['dry-run']) {
+    await goAhead('Link it?', input);
+    await mkdir(dirname(link), { recursive: true });
+    await placeLink(link, target);
+    say(input, `Linked ${link}`);
+  }
+  return { written: [link], removed: [], warnings };
 }
 
-/** Takes the link away: only one to this tool, unless `force`. */
-async function removeAsked(tool: string, input: LinkInput, plan: LinkPlan): Promise<void> {
-  const { existing } = plan;
+/** Takes the link away: only one to this tool, unless `replace`. */
+async function removeAsked(tool: string, input: LinkInput, plan: LinkPlan): Promise<LinkDone> {
+  const { existing, link } = plan;
   if (existing.kind === 'none') {
-    process.stdout.write(`Nothing to remove: there is nothing at ${plan.link}\n`);
-    return;
+    say(input, `Nothing to remove: there is nothing at ${link}`);
+    return { written: [], removed: [], warnings: [] };
   }
-  if (!(existing.kind === 'link' && existing.ours) && !input.force) {
+  if (!(existing.kind === 'link' && existing.ours) && !input.replace) {
     throw new UsageError(
-      `${plan.link} is ${told(existing)}, not a link to this ${tool}. Nothing changed. ` +
-        'Use --force to remove it.',
-      ['force'],
+      `${link} is ${told(existing)}, not a link to this ${tool}. Nothing changed. ` +
+        'Use --replace to remove it.',
+      ['replace'],
       EXIT.failed,
     );
   }
-  process.stdout.write(`Removes ${plan.link}, ${told(existing)}\n`);
-  await goAhead('Remove it?', input);
-  await unlink(plan.link);
-  process.stdout.write(`Removed ${plan.link}\n`);
+  say(input, `Removes ${link}, ${told(existing)}`);
+  if (!input['dry-run']) {
+    await goAhead('Remove it?', input);
+    await unlink(link);
+    say(input, `Removed ${link}`);
+  }
+  return { written: [], removed: [link], warnings: [] };
 }
 
 /**
  * Runs the `link` command of `tool` on its input: it links the file of the command line that runs,
- * or with `remove` takes the link away. It shows what it will do, and asks first.
+ * or with `remove` takes the link away. It shows what it will do, and asks first. With `dry-run`, it
+ * only shows it. With `json`, it prints what it did as one JSON object.
  *
  * @param tool - The tool's name, which is the name of the link.
  * @param input - The command's input, as {@link linkInput} parses it.
  * @returns The exit code: done when it did what it was told.
  * @throws `UsageError` When a folder is at the link's place, or a file or another link is
- *   there and the input has no `force`.
+ *   there and the input has no `replace`.
  * @throws `NoYesError` When nobody agreed, so the command changed nothing.
  */
 export async function runLink(tool: string, input: LinkInput): Promise<ExitCode> {
@@ -223,7 +256,12 @@ export async function runLink(tool: string, input: LinkInput): Promise<ExitCode>
   if (plan.existing.kind === 'folder') {
     throw new UsageError(`${plan.link} is a folder. Nothing changed.`, ['dir'], EXIT.alreadyThere);
   }
-  await (input.remove ? removeAsked(tool, input, plan) : placeAsked(tool, input, plan));
+  const done = await (input.remove ? removeAsked : placeAsked)(tool, input, plan);
+  if (input.json) {
+    printJson({ target: plan.target, dryRun: input['dry-run'], ...done });
+  } else if (input['dry-run']) {
+    process.stderr.write('The command changed nothing, because --dry-run was given.\n');
+  }
   return EXIT.done;
 }
 
@@ -241,12 +279,27 @@ export const linkArgs = (tool: string) =>
       description: `Remove the link, if it goes to this ${tool}.`,
     },
     ...yes,
-    force: {
+    replace: {
       type: 'boolean',
       description:
         'Replace a different file or link at that place. With --remove, remove that file or link.',
     },
     ...noInput,
+    'dry-run': {
+      type: 'boolean',
+      description: 'Change nothing. Print what the command would do, and ask no question.',
+    },
+    json: {
+      type: 'boolean',
+      description:
+        'Print the result as JSON: the target of the link, the links that the command writes and removes, and its warnings.',
+    },
+    quiet: {
+      type: 'boolean',
+      alias: 'q',
+      description:
+        'Print nothing of what the command does. Warnings and errors still go to stderr.',
+    },
   }) satisfies ArgsDef;
 
 /** The arguments and options of a tool's `link` command. */

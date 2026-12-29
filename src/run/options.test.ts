@@ -43,6 +43,13 @@ describe('an option that the command does not take', () => {
     expect(told('--titel')).toMatchObject({ exit: EXIT.usage, about: [] });
   });
 
+  it('is told with what the tool says to use in its place', () => {
+    const instead = { 'notes add --name': 'Give the name after add.' };
+    expect(unknownOption('notes add', ['--name=x'], args, instead)?.message).toBe(
+      'notes add has no option --name. Give the name after add.',
+    );
+  });
+
   it('names the option alone, when no option is near and it is a plain option name', () => {
     expect(told('-z')?.message).toBe('notes add has no option -z.');
     expect(told('--json')?.message).toBe('notes add has no option --json.');

@@ -161,26 +161,26 @@ describe('a tool’s link command', () => {
     expect(exit).toBe(EXIT.done);
   });
 
-  it('never replaces a link that points elsewhere without --force, and replaces it with it', async () => {
+  it('never replaces a link that points elsewhere without --replace, and replaces it with it', async () => {
     await fs.mkdir(bin);
     await fs.symlink('/elsewhere', linkPath());
     expect(await link('--dir', bin, '--yes')).toMatchObject({ exit: EXIT.alreadyThere });
     expect(text(written.stderr)).toContain(
-      `There is already a link to /elsewhere at ${linkPath()}. Nothing changed. Use --force to replace it with a link to this notes.`,
+      `There is already a link to /elsewhere at ${linkPath()}. Nothing changed. Use --replace to replace it with a link to this notes.`,
     );
-    const { stdout } = await link('--dir', bin, '--yes', '--force');
+    const { stdout } = await link('--dir', bin, '--yes', '--replace');
     expect(stdout).toContain(`Replaces a link to /elsewhere\nLinks ${linkPath()} -> ${target}\n`);
     expect(await fs.readlink(linkPath())).toBe(target);
   });
 
-  it('never replaces a file without --force, and never a folder', async () => {
+  it('never replaces a file without --replace, and never a folder', async () => {
     await fs.mkdir(bin);
     await fs.writeFile(linkPath(), 'other\n');
     expect((await link('--dir', bin, '--yes')).exit).toBe(EXIT.alreadyThere);
     expect(await fs.readFile(linkPath(), 'utf8')).toBe('other\n');
     await fs.rm(linkPath());
     await fs.mkdir(linkPath());
-    expect((await link('--dir', bin, '--yes', '--force')).exit).toBe(EXIT.alreadyThere);
+    expect((await link('--dir', bin, '--yes', '--replace')).exit).toBe(EXIT.alreadyThere);
     expect(text(written.stderr)).toContain(`${linkPath()} is a folder. Nothing changed.`);
   });
 
@@ -262,15 +262,52 @@ describe('a tool’s link command with --remove', () => {
     expect(await fs.readlink(linkPath())).toBe(target);
   });
 
-  it('removes a file that is not its link only with --force', async () => {
+  it('removes a file that is not its link only with --replace', async () => {
     await fs.mkdir(bin);
     await fs.writeFile(linkPath(), 'other\n');
     const { stderr, exit } = await link('--dir', bin, '--remove', '--yes');
     expect(stderr).toContain(
-      `${linkPath()} is a file, not a link to this notes. Nothing changed. Use --force to remove it.`,
+      `${linkPath()} is a file, not a link to this notes. Nothing changed. Use --replace to remove it.`,
     );
     expect(exit).toBe(EXIT.failed);
-    const { stdout } = await link('--dir', bin, '--remove', '--force', '--yes');
+    const { stdout } = await link('--dir', bin, '--remove', '--replace', '--yes');
     expect(stdout).toContain(`Removes ${linkPath()}, a file\nRemoved ${linkPath()}\n`);
+  });
+
+  it('changes nothing with --dry-run, asks nothing, and says what it would do', async () => {
+    const { stdout, stderr, exit } = await link('--dir', bin, '--dry-run');
+    expect(exit).toBe(EXIT.done);
+    expect(stdout).toContain(`Links ${linkPath()} -> ${target}\n`);
+    expect(stderr).toContain('The command changed nothing, because --dry-run was given.\n');
+    await expect(fs.readlink(linkPath())).rejects.toThrow('ENOENT');
+  });
+
+  it('removes nothing with --remove and --dry-run', async () => {
+    await link('--dir', bin, '--yes');
+    const { stdout, exit } = await link('--dir', bin, '--remove', '--dry-run');
+    expect(exit).toBe(EXIT.done);
+    expect(stdout).toContain(`Removes ${linkPath()}, a link to ${target}\n`);
+    expect(await fs.readlink(linkPath())).toBe(target);
+  });
+
+  it('prints what it did as JSON alone on stdout, with the warnings in it', async () => {
+    vi.stubEnv('PATH', '/elsewhere');
+    const { stdout, stderr } = await link('--dir', bin, '--yes', '--json');
+    expect(JSON.parse(stdout)).toEqual({
+      target,
+      dryRun: false,
+      written: [linkPath()],
+      removed: [],
+      warnings: [expect.stringContaining('is not on your PATH')],
+    });
+    expect(stderr).toContain(`Linked ${linkPath()}\n`);
+    expect(stderr).not.toContain('is not on your PATH');
+  });
+
+  it('says nothing on stdout with --quiet', async () => {
+    const { stdout, exit } = await link('--dir', bin, '--yes', '--quiet');
+    expect(stdout).toBe('');
+    expect(exit).toBe(EXIT.done);
+    expect(await fs.readlink(linkPath())).toBe(target);
   });
 });

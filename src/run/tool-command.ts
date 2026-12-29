@@ -84,7 +84,7 @@ function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended:
     const args = await argsOf(def);
     try {
       const wrong =
-        unknownOption(name, context.rawArgs, args) ??
+        unknownOption(name, context.rawArgs, args, tool.instead) ??
         wrongWords({ name, rest: context.rawArgs }, args, def);
       if (wrong) {
         throw wrong;

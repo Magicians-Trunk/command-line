@@ -40,6 +40,11 @@ export interface ToolAbout {
    * then.
    */
   errors: Resolvable<readonly ToolError[]>;
+  /**
+   * What to use in place of a command or an option that people try and the tool does not have, as a
+   * sentence. Each is by its command line, such as `notes list` or `notes open --name`.
+   */
+  instead?: Readonly<Record<string, string>>;
   /** Where a person reports a bug in it. */
   bugs?: string;
   /**
