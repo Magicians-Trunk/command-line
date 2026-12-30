@@ -122,7 +122,7 @@
   },
   "devDependencies": {
     "@magicians/config": "0.2.0",
-    "@magicians/filesystem": "0.2.0",
+    "@magicians/filesystem": "0.3.0",
     "@types/node": "24.19.1",
     "@vitest/coverage-v8": "5.1.2",
     "aislop": "0.24.0",
