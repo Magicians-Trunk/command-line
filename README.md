@@ -172,8 +172,9 @@ A tool takes a `link` command from `@magicians/command-line/link`, so that a she
 
 1. Give it the name of the tool.
 2. Give it the folder of the module that calls it, `import.meta.dirname`.
+3. If the package does not have the name of the tool, give it the name of the package, such as `@example/notes`.
 
-A release keeps the file `<tool>.release.json` beside its bundled command line (see: @magicians/config, Release a command line). The function prints the version and the commit that the release came from, such as `1.2.3 (abc1234)`. Outside a release, it prints the version of the package named after the tool. A command line in neither says so on stderr, and its exit code is 1.
+A release keeps the file `<tool>.release.json` beside its bundled command line (see: @magicians/config, Release a command line). The function prints the version and the commit that the release came from, such as `1.2.3 (abc1234)`. Outside a release, it prints the version of the package. A command line in neither says so on stderr, and its exit code is 1.
 
 ## Develop @magicians/command-line
 

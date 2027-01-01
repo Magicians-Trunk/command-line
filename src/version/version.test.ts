@@ -77,6 +77,16 @@ describe('versionOf', () => {
     expect(versionOf('notes', packageOf('notes', '0.4.0'))).toBe('0.4.0');
   });
 
+  it('gives the version of the package with the name given, where it is not the name of the tool', () => {
+    const cli = packageOf('@example/notes', '0.4.0');
+    expect(versionOf('notes', cli, '@example/notes')).toBe('0.4.0');
+    expect(versionOf('notes', cli)).toBeUndefined();
+  });
+
+  it('gives the version of a release by the name of the tool, whatever the name of the package', () => {
+    expect(versionOf('notes', releaseOf(), '@example/notes')).toBe('1.2.3 (abc1234)');
+  });
+
   it('gives none for another package, and for a folder in neither', () => {
     expect(versionOf('notes', packageOf('other', '0.4.0'))).toBeUndefined();
     fs.mkdirSync('/alone');
@@ -88,6 +98,12 @@ describe('tellVersionOf', () => {
   it('prints the version, a line to itself', () => {
     expect(tellVersionOf('notes', releaseOf())).toBe(EXIT.done);
     expect(written.stdout).toHaveBeenCalledWith('1.2.3 (abc1234)\n');
+  });
+
+  it('prints the version of a package whose name is not the name of the tool', () => {
+    const cli = packageOf('@example/notes', '0.4.0');
+    expect(tellVersionOf('notes', cli, '@example/notes')).toBe(EXIT.done);
+    expect(written.stdout).toHaveBeenCalledWith('0.4.0\n');
   });
 
   it('says on stderr when there is no version, and fails', () => {

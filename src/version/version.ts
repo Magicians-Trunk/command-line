@@ -14,14 +14,16 @@ const releaseFile = (tool: string) => `${tool}.release.json`;
 /**
  * The version of the tool whose command line's code is in `dir`.
  *
- * @param tool - The tool's name, which is the name of its package.
+ * @param tool - The tool's name.
  * @param dir - The folder of the module that asks: a release's `bin` folder, or a folder two below
  *   the package's `package.json`, such as `src/cli` or `dist/cli`.
+ * @param packageName - The name of the tool's package, where it is not the tool's own, such as
+ *   `@example/notes`.
  * @returns A release's version and commit, from the file beside its bundled command line, such as
- *   `1.2.3 (abc1234)`. Otherwise the version of the package named `tool`. None when the folder is
- *   in neither.
+ *   `1.2.3 (abc1234)`. Otherwise the version of the package named `packageName`. None when
+ *   the folder is in neither.
  */
-export function versionOf(tool: string, dir: string): string | undefined {
+export function versionOf(tool: string, dir: string, packageName = tool): string | undefined {
   const release = join(dir, releaseFile(tool));
   if (existsSync(release)) {
     const { version, commit }: Release = JSON.parse(readFileSync(release, 'utf8'));
@@ -32,7 +34,7 @@ export function versionOf(tool: string, dir: string): string | undefined {
     return undefined;
   }
   const held: { name?: string; version?: string } = JSON.parse(readFileSync(manifest, 'utf8'));
-  return held.name === tool ? held.version : undefined;
+  return held.name === packageName ? held.version : undefined;
 }
 
 /**
@@ -40,17 +42,24 @@ export function versionOf(tool: string, dir: string): string | undefined {
  * {@link versionOf} finds it. A command line in neither a release nor the package, such as a
  * release's file copied out of it, says so on stderr.
  *
- * @param tool - The tool's name, which is the name of its package.
+ * @param tool - The tool's name.
  * @param dir - The folder of the module that asks, as for {@link versionOf}.
+ * @param packageName - The name of the tool's package, where it is not the tool's own.
  * @returns The exit code: done when it printed the version, and failed when there is none.
  *
  * @example
  * ```ts
  * const tellVersion = () => tellVersionOf('notes', import.meta.dirname);
  * ```
+ *
+ * @example
+ * A tool whose package has another name:
+ * ```ts
+ * const tellVersion = () => tellVersionOf('notes', import.meta.dirname, '@example/notes');
+ * ```
  */
-export function tellVersionOf(tool: string, dir: string): ExitCode {
-  const version = versionOf(tool, dir);
+export function tellVersionOf(tool: string, dir: string, packageName = tool): ExitCode {
+  const version = versionOf(tool, dir, packageName);
   if (version !== undefined) {
     process.stdout.write(`${version}\n`);
     return EXIT.done;
