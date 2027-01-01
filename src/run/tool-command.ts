@@ -9,6 +9,7 @@ import type { Commands, ToolCommand, ToolRun } from '../commands/commands.ts';
 import { EXIT } from '../exit-codes/exit-codes.ts';
 import type { ExitCode } from '../exit-codes/exit-codes.ts';
 import { unknownOption } from './options.ts';
+import { stoppedOnClosedPipe } from '../output/output.ts';
 import { tell, toldOf } from '../errors/told.ts';
 import type { Tool, ToolError } from '../tool/tool.ts';
 import { wrongWords } from './words.ts';
@@ -77,7 +78,7 @@ function withNoInput(context: CommandContext, args: ArgsDef): CommandContext {
  * The `run` of the command `name`, which refuses a wrong option and a word it does not take. It
  * tells a wrong command line as usage, and anything else it cannot do in one line with where its
  * help is. Both go to stderr. It keeps the exit code in `ended`: the one that `run` gives back, or
- * the one for what went wrong. A bug goes on to its caller.
+ * the one for what went wrong. A bug, and a stop on a closed pipe, go on to its caller.
  */
 function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended: Ended): CittyRun {
   return async (context) => {
@@ -91,7 +92,9 @@ function guarded(tool: Tool, name: string, def: CommandDef, run: ToolRun, ended:
       }
       ended.exit = (await run(withNoInput(context, args))) ?? EXIT.done;
     } catch (error) {
-      const told = toldOf(error, args, await ownErrors(tool, error));
+      const told = stoppedOnClosedPipe(error)
+        ? undefined
+        : toldOf(error, args, await ownErrors(tool, error));
       if (told === undefined) {
         throw error;
       }
