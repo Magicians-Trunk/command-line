@@ -12,6 +12,7 @@ import { inputOf } from '../input/input.ts';
 import type { HelpStream } from '../help/help.ts';
 import { nearestSentence, ownValue } from '../nearest/nearest.ts';
 import { unknownGroupOption, unknownOption } from './options.ts';
+import { quietOnClosedPipe, stoppedOnClosedPipe } from '../output/output.ts';
 import { tell, tellBug, tellJson, toldOf } from '../errors/told.ts';
 import { asksJson, commandKeeping, ownErrors, OwnErrorsNotLoaded } from './tool-command.ts';
 import type { Ended } from './tool-command.ts';
@@ -173,7 +174,8 @@ const optionBeforeCommand = (found: Found) =>
 /**
  * Tells the error that the command `name` stopped on, one of its tool's own errors or a bug, and
  * gives back its exit code. When the tool's own errors cannot load, it tells the error as a bug,
- * with what stopped the load.
+ * with what stopped the load. It tells nothing of a closed pipe, but the command did not reach its
+ * end, so that is a failure.
  */
 async function tellStopped(
   tool: Tool,
@@ -181,6 +183,9 @@ async function tellStopped(
   error: unknown,
   json: boolean,
 ): Promise<ExitCode> {
+  if (stoppedOnClosedPipe(error)) {
+    return EXIT.failed;
+  }
   try {
     const own = error instanceof OwnErrorsNotLoaded ? undefined : await ownErrors(tool, error);
     const told = own && toldOf(error, {}, own);
@@ -200,9 +205,11 @@ async function tellStopped(
  * the tool does not have. A command group with no command, an absent argument or option, an option
  * with no value, and a word that no argument takes, are too. A command or a help that cannot load
  * what it needs is a bug. An error that the version function throws is told as the error of a
- * command is.
+ * command is. When the program that reads the output stops early, the command goes on to its end and
+ * keeps its exit code, and nothing is told.
  */
 export async function runCommandLine(tool: Tool, rawArgs: readonly string[]): Promise<ExitCode> {
+  quietOnClosedPipe();
   if (tool.tellVersion && asksVersion(rawArgs)) {
     try {
       return tool.tellVersion() ?? EXIT.done;
